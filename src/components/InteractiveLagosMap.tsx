@@ -58,6 +58,8 @@ export function InteractiveLagosMap({
   );
   const [isDark, setIsDark] = useState(false);
   const [routeDistanceKm, setRouteDistanceKm] = useState<number | null>(null);
+  const [zoomLevel, setZoomLevel] = useState<number>(12);
+  const hasFittedHotelsRef = useRef<string>("");
 
   const cartoApiKey = process.env.NEXT_PUBLIC_CARTO_API_KEY?.trim() || "";
 
@@ -118,10 +120,14 @@ export function InteractiveLagosMap({
     routeLayerRef.current = routeGroup;
     markersLayerRef.current = markersGroup;
 
+    const onZoomEnd = () => setZoomLevel(map.getZoom());
+    map.on("zoomend", onZoomEnd);
+
     const resizeTimer = window.setTimeout(() => map.invalidateSize(), 120);
 
     return () => {
       window.clearTimeout(resizeTimer);
+      map.off("zoomend", onZoomEnd);
       map.remove();
       mapRef.current = null;
       routeLayerRef.current = null;
@@ -164,17 +170,41 @@ export function InteractiveLagosMap({
     map.invalidateSize();
   }, [cartoApiKey, isDark]);
 
-  // Render clickable Naira price pins + pulsing user location dot
+  // Fit map bounds once whenever the filtered hotels list or anchor changes
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const listKey = `${hotels.map((h) => h.id).join(",")}|${anchor?.lat ?? ""},${anchor?.lng ?? ""}`;
+    if (hasFittedHotelsRef.current === listKey) return;
+    hasFittedHotelsRef.current = listKey;
+
+    const boundsPoints: [number, number][] = [];
+    if (anchor) boundsPoints.push([anchor.lat, anchor.lng]);
+    for (const h of hotels) {
+      boundsPoints.push([h.lat ?? 6.4549, h.lng ?? 3.4346]);
+    }
+
+    if (boundsPoints.length > 1) {
+      map.fitBounds(boundsPoints, {
+        paddingTopLeft: [48, 64],
+        paddingBottomRight: [48, 170],
+        maxZoom: 14,
+      });
+    } else if (boundsPoints.length === 1) {
+      map.setView([boundsPoints[0][0] - 0.008, boundsPoints[0][1]], 13);
+    }
+  }, [hotels, anchor]);
+
+  // Render smart clustered pins (zooms into cluster on click) + individual Naira price pins + user dot
   useEffect(() => {
     const map = mapRef.current;
     const group = markersLayerRef.current;
     if (!map || !group) return;
 
     group.clearLayers();
-    const boundsPoints: [number, number][] = [];
 
     if (anchor) {
-      boundsPoints.push([anchor.lat, anchor.lng]);
       const userIcon = L.divIcon({
         className: "stayside-user-pin",
         html: `<div class="relative flex h-5 w-5 items-center justify-center">
@@ -195,46 +225,114 @@ export function InteractiveLagosMap({
         .addTo(group);
     }
 
+    // Group stays whose screen coordinates are within 62px at current zoom (skip clustering at zoom >= 15)
+    type Cluster = { items: HotelWithRooms[]; sumLat: number; sumLng: number };
+    const clusters: Cluster[] = [];
+    const clusterRadiusPx = zoomLevel >= 15 ? 0 : 62;
+
     for (const hotel of hotels) {
       const lat = hotel.lat ?? 6.4549;
       const lng = hotel.lng ?? 3.4346;
-      boundsPoints.push([lat, lng]);
+      const pt = map.latLngToLayerPoint([lat, lng]);
 
-      const { lowestDay, lowestNight } = getHotelPriceSummary(hotel);
-      const price = lowestDay ?? lowestNight;
-      const priceText = price ? formatNaira(price) : "Stay";
-      const isSelected = activeHotel?.id === hotel.id;
+      let placed = false;
+      if (clusterRadiusPx > 0) {
+        for (const c of clusters) {
+          const cLat = c.sumLat / c.items.length;
+          const cLng = c.sumLng / c.items.length;
+          const cPt = map.latLngToLayerPoint([cLat, cLng]);
+          if (pt.distanceTo(cPt) < clusterRadiusPx) {
+            c.items.push(hotel);
+            c.sumLat += lat;
+            c.sumLng += lng;
+            placed = true;
+            break;
+          }
+        }
+      }
 
-      const pinIcon = L.divIcon({
-        className: "stayside-price-pin-wrapper",
-        html: `<div class="stayside-price-pin ${
-          isSelected ? "stayside-price-pin--active" : ""
-        }">${priceText}</div>`,
-        iconSize: [78, 30],
-        iconAnchor: [39, 15],
-      });
-
-      const marker = L.marker([lat, lng], {
-        icon: pinIcon,
-        zIndexOffset: isSelected ? 500 : 100,
-      }).addTo(group);
-
-      marker.on("click", () => {
-        setInternalSelectedId(hotel.id);
-        onSelect?.(hotel.id);
-      });
+      if (!placed) {
+        clusters.push({ items: [hotel], sumLat: lat, sumLng: lng });
+      }
     }
 
-    if (boundsPoints.length > 1) {
-      map.fitBounds(boundsPoints, {
-        paddingTopLeft: [48, 64],
-        paddingBottomRight: [48, 165],
-        maxZoom: 14,
-      });
-    } else if (boundsPoints.length === 1) {
-      map.setView([boundsPoints[0][0] - 0.008, boundsPoints[0][1]], 13);
+    for (const cluster of clusters) {
+      if (cluster.items.length > 1) {
+        const cLat = cluster.sumLat / cluster.items.length;
+        const cLng = cluster.sumLng / cluster.items.length;
+        const containsSelected = cluster.items.some(
+          (h) => h.id === activeHotel?.id
+        );
+        const minPrice = cluster.items.reduce((best, h) => {
+          const p = getHotelPriceSummary(h);
+          const val = p.lowestDay ?? p.lowestNight ?? Infinity;
+          return Math.min(best, val);
+        }, Infinity);
+
+        const clusterLabel =
+          Number.isFinite(minPrice)
+            ? `${cluster.items.length} stays · ${formatNaira(minPrice)}+`
+            : `${cluster.items.length} stays`;
+
+        const clusterIcon = L.divIcon({
+          className: "stayside-price-pin-wrapper",
+          html: `<div class="stayside-cluster-pin ${
+            containsSelected ? "stayside-cluster-pin--active" : ""
+          }">${clusterLabel}</div>`,
+          iconSize: [128, 34],
+          iconAnchor: [64, 17],
+        });
+
+        const marker = L.marker([cLat, cLng], {
+          icon: clusterIcon,
+          zIndexOffset: containsSelected ? 450 : 300,
+        }).addTo(group);
+
+        marker.on("click", () => {
+          const clusterBounds = L.latLngBounds(
+            cluster.items.map((h) => [h.lat ?? 6.4549, h.lng ?? 3.4346] as [number, number])
+          );
+          // Smoothly zoom right into the cluster so individual price pins fan out cleanly
+          map.fitBounds(clusterBounds, {
+            paddingTopLeft: [64, 72],
+            paddingBottomRight: [64, 185],
+            maxZoom: Math.min(16, Math.max(map.getZoom() + 2, 14)),
+            animate: true,
+          });
+        });
+      } else {
+        const hotel = cluster.items[0];
+        const lat = hotel.lat ?? 6.4549;
+        const lng = hotel.lng ?? 3.4346;
+        const { lowestDay, lowestNight } = getHotelPriceSummary(hotel);
+        const price = lowestDay ?? lowestNight;
+        const priceText = price ? formatNaira(price) : "Stay";
+        const isSelected = activeHotel?.id === hotel.id;
+
+        const pinIcon = L.divIcon({
+          className: "stayside-price-pin-wrapper",
+          html: `<div class="stayside-price-pin ${
+            isSelected ? "stayside-price-pin--active" : ""
+          }">${priceText}</div>`,
+          iconSize: [78, 30],
+          iconAnchor: [39, 15],
+        });
+
+        const marker = L.marker([lat, lng], {
+          icon: pinIcon,
+          zIndexOffset: isSelected ? 500 : 150,
+        }).addTo(group);
+
+        marker.on("click", () => {
+          setInternalSelectedId(hotel.id);
+          onSelect?.(hotel.id);
+          map.flyTo([lat - 0.004, lng], Math.max(map.getZoom(), 14), {
+            duration: 0.45,
+          });
+        });
+      }
     }
-  }, [hotels, anchor, activeHotel?.id, onSelect]);
+  }, [hotels, anchor, activeHotel?.id, onSelect, zoomLevel]);
 
   // Trace real Lagos road route from user anchor -> selected stay using free OSRM routing
   useEffect(() => {
@@ -291,20 +389,13 @@ export function InteractiveLagosMap({
           lineJoin: "round",
         }).addTo(routeGroup!);
 
-        const mainLine = L.polyline(latLngs, {
+        L.polyline(latLngs, {
           color: "#2457D6",
           weight: 4.5,
           opacity: 0.95,
           lineCap: "round",
           lineJoin: "round",
         }).addTo(routeGroup!);
-
-        // Frame the traced route cleanly above the bottom preview card
-        map?.fitBounds(mainLine.getBounds(), {
-          paddingTopLeft: [52, 68],
-          paddingBottomRight: [52, 175],
-          maxZoom: 14,
-        });
       } catch (err) {
         if ((err as Error).name === "AbortError") return;
         // Clean dashed fallback line if OSRM is temporarily unavailable
