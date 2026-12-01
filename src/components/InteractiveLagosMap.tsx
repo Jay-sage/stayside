@@ -35,14 +35,16 @@ export function InteractiveLagosMap({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
+  const routeLayerRef = useRef<L.LayerGroup | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
 
   const [internalSelectedId, setInternalSelectedId] = useState<string>(
     hotels[0]?.id ?? ""
   );
   const [isDark, setIsDark] = useState(false);
+  const [routeDistanceKm, setRouteDistanceKm] = useState<number | null>(null);
+
   const cartoApiKey = process.env.NEXT_PUBLIC_CARTO_API_KEY?.trim() || "";
-  const [mapStyle, setMapStyle] = useState<"osm" | "carto">("osm");
 
   const activeId = controlledSelectedId ?? internalSelectedId;
   const activeHotel = useMemo(
@@ -50,7 +52,7 @@ export function InteractiveLagosMap({
     [hotels, activeId]
   );
 
-  // Track dark mode so Carto switches cleanly between Voyager & Dark Matter
+  // Track dark mode so map switches cleanly between light_nolabels & dark_nolabels
   useEffect(() => {
     const sync = () =>
       setIsDark(document.documentElement.classList.contains("dark"));
@@ -72,24 +74,27 @@ export function InteractiveLagosMap({
 
     L.control.zoom({ position: "topright" }).addTo(map);
     map.attributionControl?.setPrefix(false);
-    const layerGroup = L.layerGroup().addTo(map);
+
+    const routeGroup = L.layerGroup().addTo(map);
+    const markersGroup = L.layerGroup().addTo(map);
 
     mapRef.current = map;
-    markersLayerRef.current = layerGroup;
+    routeLayerRef.current = routeGroup;
+    markersLayerRef.current = markersGroup;
 
-    // Ensure tiles paint cleanly once container layout settles
     const resizeTimer = window.setTimeout(() => map.invalidateSize(), 120);
 
     return () => {
       window.clearTimeout(resizeTimer);
       map.remove();
       mapRef.current = null;
+      routeLayerRef.current = null;
       markersLayerRef.current = null;
       tileLayerRef.current = null;
     };
   }, []);
 
-  // Switch cleanly between OpenStreetMap (default) and Carto Voyager/Dark Matter
+  // Ultra-clean Carto Positron No-Labels basemap (zero noisy town/POI text, pure clean roads & water)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -98,15 +103,15 @@ export function InteractiveLagosMap({
       map.removeLayer(tileLayerRef.current);
     }
 
-    if (mapStyle === "carto" && cartoApiKey) {
-      const style = isDark ? "dark_all" : "rastertiles/voyager";
+    if (cartoApiKey) {
+      const style = isDark ? "dark_nolabels" : "light_nolabels";
       tileLayerRef.current = L.tileLayer(
         `https://basemaps.cartocdn.com/${style}/{z}/{x}/{y}.png?key=${encodeURIComponent(
           cartoApiKey
         )}`,
         {
           maxZoom: 19,
-          attribution: "&copy; OSM &copy; CARTO",
+          attribution: "&copy; CARTO",
         }
       ).addTo(map);
     } else {
@@ -118,9 +123,10 @@ export function InteractiveLagosMap({
         }
       ).addTo(map);
     }
+
     tileLayerRef.current.bringToBack();
     map.invalidateSize();
-  }, [mapStyle, cartoApiKey, isDark]);
+  }, [cartoApiKey, isDark]);
 
   // Render clickable Naira price pins + pulsing user location dot
   useEffect(() => {
@@ -131,7 +137,6 @@ export function InteractiveLagosMap({
     group.clearLayers();
     const boundsPoints: [number, number][] = [];
 
-    // User GPS or Lagos area anchor dot
     if (anchor) {
       boundsPoints.push([anchor.lat, anchor.lng]);
       const userIcon = L.divIcon({
@@ -147,14 +152,13 @@ export function InteractiveLagosMap({
         icon: userIcon,
         zIndexOffset: 200,
       })
-        .bindTooltip(anchor.isGps ? "You are here" : "Selected area", {
+        .bindTooltip(anchor.isGps ? "You" : "Your area", {
           direction: "top",
           offset: [0, -10],
         })
         .addTo(group);
     }
 
-    // Clickable Naira price pins for every stay
     for (const hotel of hotels) {
       const lat = hotel.lat ?? 6.4549;
       const lng = hotel.lng ?? 3.4346;
@@ -182,7 +186,6 @@ export function InteractiveLagosMap({
       marker.on("click", () => {
         setInternalSelectedId(hotel.id);
         onSelect?.(hotel.id);
-        map.flyTo([lat, lng], Math.max(map.getZoom(), 13), { duration: 0.45 });
       });
     }
 
@@ -193,17 +196,107 @@ export function InteractiveLagosMap({
         maxZoom: 14,
       });
     } else if (boundsPoints.length === 1) {
-      // Offset slightly downward so the single pin sits clearly above the floating preview card
       map.setView([boundsPoints[0][0] - 0.008, boundsPoints[0][1]], 13);
     }
   }, [hotels, anchor, activeHotel?.id, onSelect]);
 
-  const activeDistance =
+  // Trace real Lagos road route from user anchor -> selected stay using free OSRM routing
+  useEffect(() => {
+    const map = mapRef.current;
+    const routeGroup = routeLayerRef.current;
+    if (!map || !routeGroup) return;
+
+    routeGroup.clearLayers();
+    setRouteDistanceKm(null);
+
+    if (!anchor || !activeHotel || activeHotel.lat == null || activeHotel.lng == null) {
+      return;
+    }
+
+    const startLat = anchor.lat;
+    const startLng = anchor.lng;
+    const endLat = activeHotel.lat;
+    const endLng = activeHotel.lng;
+
+    // Skip route line if user is already right on top of the selected area center
+    const straightKm = haversineKm(startLat, startLng, endLat, endLng);
+    if (straightKm < 0.25) return;
+
+    const controller = new AbortController();
+
+    async function drawRoute() {
+      try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson`;
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) throw new Error("OSRM failed");
+        const data = (await res.json()) as {
+          routes?: {
+            distance?: number;
+            geometry?: { coordinates: [number, number][] };
+          }[];
+        };
+
+        const route = data.routes?.[0];
+        const coords = route?.geometry?.coordinates;
+        if (!coords || coords.length < 2) throw new Error("No route geometry");
+
+        const latLngs: [number, number][] = coords.map(([lng, lat]) => [lat, lng]);
+
+        if (route?.distance) {
+          setRouteDistanceKm(Math.round((route.distance / 1000) * 10) / 10);
+        }
+
+        // Crisp white outer casing + vibrant Cobalt Blue traced road line
+        L.polyline(latLngs, {
+          color: isDark ? "#090E1A" : "#FFFFFF",
+          weight: 8,
+          opacity: 0.9,
+          lineCap: "round",
+          lineJoin: "round",
+        }).addTo(routeGroup!);
+
+        const mainLine = L.polyline(latLngs, {
+          color: "#2457D6",
+          weight: 4.5,
+          opacity: 0.95,
+          lineCap: "round",
+          lineJoin: "round",
+        }).addTo(routeGroup!);
+
+        // Frame the traced route cleanly above the bottom preview card
+        map?.fitBounds(mainLine.getBounds(), {
+          paddingTopLeft: [52, 68],
+          paddingBottomRight: [52, 175],
+          maxZoom: 14,
+        });
+      } catch (err) {
+        if ((err as Error).name === "AbortError") return;
+        // Clean dashed fallback line if OSRM is temporarily unavailable
+        L.polyline(
+          [
+            [startLat, startLng],
+            [endLat, endLng],
+          ],
+          {
+            color: "#2457D6",
+            weight: 3.5,
+            opacity: 0.75,
+            dashArray: "7, 7",
+          }
+        ).addTo(routeGroup!);
+      }
+    }
+
+    drawRoute();
+    return () => controller.abort();
+  }, [anchor, activeHotel, isDark]);
+
+  const fallbackDistanceKm =
     activeHotel && anchor && activeHotel.lat != null && activeHotel.lng != null
-      ? formatDistanceKm(
-          haversineKm(anchor.lat, anchor.lng, activeHotel.lat, activeHotel.lng)
-        )
+      ? haversineKm(anchor.lat, anchor.lng, activeHotel.lat, activeHotel.lng)
       : null;
+
+  const activeDistance = formatDistanceKm(routeDistanceKm ?? fallbackDistanceKm);
 
   const activePrices = activeHotel ? getHotelPriceSummary(activeHotel) : null;
   const activePrice =
@@ -212,49 +305,18 @@ export function InteractiveLagosMap({
   return (
     <div
       className={`relative w-full overflow-hidden rounded-[24px] border border-brand-border/80 bg-brand-bg shadow-[0_12px_40px_rgba(23,36,58,0.12)] ${heightClass} ${
-        mapStyle === "carto" && cartoApiKey
-          ? "stayside-carto-map"
-          : "stayside-osm-map"
+        cartoApiKey ? "stayside-carto-map" : "stayside-osm-map"
       }`}
     >
-      {/* Leaflet Map Canvas — keep className static so React never strips Leaflet's .leaflet-container class */}
+      {/* Leaflet Map Canvas — static className so React never strips .leaflet-container */}
       <div ref={containerRef} className="h-full w-full" />
 
-      {/* Top-Left Live Count Pill + OSM / Carto Comparison Toggle */}
-      <div className="absolute top-3.5 left-3.5 z-[400] flex items-center gap-2">
-        <div className="pointer-events-none inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-bold text-brand-ink shadow-md backdrop-blur">
-          <PinIcon className="h-3.5 w-3.5 text-brand-primary" />
-          <span>
-            {hotels.length} {hotels.length === 1 ? "stay" : "stays"} on map
-          </span>
-        </div>
-
-        {cartoApiKey && (
-          <div className="inline-flex items-center rounded-full bg-white/95 p-0.5 text-[11px] font-bold shadow-md backdrop-blur">
-            <button
-              type="button"
-              onClick={() => setMapStyle("osm")}
-              className={`cursor-pointer rounded-full px-2.5 py-1 transition ${
-                mapStyle === "osm"
-                  ? "bg-brand-primary text-white"
-                  : "text-brand-muted hover:text-brand-ink"
-              }`}
-            >
-              OSM
-            </button>
-            <button
-              type="button"
-              onClick={() => setMapStyle("carto")}
-              className={`cursor-pointer rounded-full px-2.5 py-1 transition ${
-                mapStyle === "carto"
-                  ? "bg-brand-primary text-white"
-                  : "text-brand-muted hover:text-brand-ink"
-              }`}
-            >
-              Carto
-            </button>
-          </div>
-        )}
+      {/* Top-Left Minimal Live Count Pill */}
+      <div className="pointer-events-none absolute top-3.5 left-3.5 z-[400] inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-bold text-brand-ink shadow-md backdrop-blur">
+        <PinIcon className="h-3.5 w-3.5 text-brand-primary" />
+        <span>
+          {hotels.length} {hotels.length === 1 ? "stay" : "stays"} on map
+        </span>
       </div>
 
       {/* Floating Selected Stay Preview Card */}
