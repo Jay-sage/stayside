@@ -95,11 +95,10 @@ export function InteractiveLagosMap({
     if (cartoApiKey) {
       const style = isDark ? "dark_all" : "rastertiles/voyager";
       tileLayerRef.current = L.tileLayer(
-        `https://{s}.basemaps.cartocdn.com/${style}/{z}/{x}/{y}{r}.png?api_key=${encodeURIComponent(
+        `https://basemaps.cartocdn.com/${style}/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(
           cartoApiKey
         )}`,
         {
-          subdomains: "abcd",
           maxZoom: 19,
           attribution: "&copy; OpenStreetMap &copy; CARTO",
         }
