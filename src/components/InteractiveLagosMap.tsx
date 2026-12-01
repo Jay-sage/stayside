@@ -42,6 +42,7 @@ export function InteractiveLagosMap({
   );
   const [isDark, setIsDark] = useState(false);
   const cartoApiKey = process.env.NEXT_PUBLIC_CARTO_API_KEY?.trim() || "";
+  const [mapStyle, setMapStyle] = useState<"osm" | "carto">("osm");
 
   const activeId = controlledSelectedId ?? internalSelectedId;
   const activeHotel = useMemo(
@@ -83,7 +84,7 @@ export function InteractiveLagosMap({
     };
   }, []);
 
-  // Use Carto Voyager / Dark Matter when NEXT_PUBLIC_CARTO_API_KEY is configured, else fallback to OpenStreetMap
+  // Switch cleanly between OpenStreetMap (default) and Carto Voyager/Dark Matter
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -92,7 +93,7 @@ export function InteractiveLagosMap({
       map.removeLayer(tileLayerRef.current);
     }
 
-    if (cartoApiKey) {
+    if (mapStyle === "carto" && cartoApiKey) {
       const style = isDark ? "dark_all" : "rastertiles/voyager";
       tileLayerRef.current = L.tileLayer(
         `https://basemaps.cartocdn.com/${style}/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(
@@ -112,7 +113,7 @@ export function InteractiveLagosMap({
         }
       ).addTo(map);
     }
-  }, [cartoApiKey, isDark]);
+  }, [mapStyle, cartoApiKey, isDark]);
 
   // Render clickable Naira price pins + pulsing user location dot
   useEffect(() => {
@@ -208,15 +209,48 @@ export function InteractiveLagosMap({
       {/* Leaflet Map Canvas */}
       <div
         ref={containerRef}
-        className={`h-full w-full ${cartoApiKey ? "stayside-carto-map" : "stayside-osm-map"}`}
+        className={`h-full w-full ${
+          mapStyle === "carto" && cartoApiKey
+            ? "stayside-carto-map"
+            : "stayside-osm-map"
+        }`}
       />
 
-      {/* Top-Left Live Count Pill */}
-      <div className="pointer-events-none absolute top-3.5 left-3.5 z-[400] inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-bold text-brand-ink shadow-md backdrop-blur">
-        <PinIcon className="h-3.5 w-3.5 text-brand-primary" />
-        <span>
-          {hotels.length} {hotels.length === 1 ? "stay" : "stays"} on map
-        </span>
+      {/* Top-Left Live Count Pill + OSM / Carto Comparison Toggle */}
+      <div className="absolute top-3.5 left-3.5 z-[400] flex items-center gap-2">
+        <div className="pointer-events-none inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-bold text-brand-ink shadow-md backdrop-blur">
+          <PinIcon className="h-3.5 w-3.5 text-brand-primary" />
+          <span>
+            {hotels.length} {hotels.length === 1 ? "stay" : "stays"} on map
+          </span>
+        </div>
+
+        {cartoApiKey && (
+          <div className="inline-flex items-center rounded-full bg-white/95 p-0.5 text-[11px] font-bold shadow-md backdrop-blur">
+            <button
+              type="button"
+              onClick={() => setMapStyle("osm")}
+              className={`cursor-pointer rounded-full px-2.5 py-1 transition ${
+                mapStyle === "osm"
+                  ? "bg-brand-primary text-white"
+                  : "text-brand-muted hover:text-brand-ink"
+              }`}
+            >
+              OSM
+            </button>
+            <button
+              type="button"
+              onClick={() => setMapStyle("carto")}
+              className={`cursor-pointer rounded-full px-2.5 py-1 transition ${
+                mapStyle === "carto"
+                  ? "bg-brand-primary text-white"
+                  : "text-brand-muted hover:text-brand-ink"
+              }`}
+            >
+              Carto
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Floating Selected Stay Preview Card */}
