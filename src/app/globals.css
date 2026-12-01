@@ -247,3 +247,59 @@ html.dark .stayside-osm-map .leaflet-tile-pane {
 html.dark .leaflet-control-attribution {
   color: rgba(241, 245, 255, 0.35) !important;
 }
+
+/* Curated Lagos Landmark Labels (clean orientation, zero street/POI clutter) */
+.stayside-landmark-wrapper {
+  background: transparent;
+  border: none;
+  pointer-events: none !important;
+}
+
+.stayside-landmark {
+  display: inline-block;
+  width: 140px;
+  text-align: center;
+  font-family: var(--font-jakarta);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: rgba(23, 36, 58, 0.52);
+  text-shadow:
+    0 1px 2px rgba(255, 255, 255, 0.95),
+    0 -1px 2px rgba(255, 255, 255, 0.95),
+    1px 0 2px rgba(255, 255, 255, 0.95),
+    -1px 0 2px rgba(255, 255, 255, 0.95);
+}
+
+.stayside-landmark--landmark {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: rgba(36, 87, 214, 0.62);
+}
+
+.stayside-landmark--water {
+  font-size: 10px;
+  font-style: italic;
+  font-weight: 600;
+  text-transform: none;
+  color: rgba(36, 87, 214, 0.42);
+}
+
+html.dark .stayside-landmark {
+  color: rgba(241, 245, 255, 0.55);
+  text-shadow:
+    0 1px 3px rgba(9, 14, 26, 0.95),
+    0 -1px 3px rgba(9, 14, 26, 0.95);
+}
+
+html.dark .stayside-landmark--landmark {
+  color: rgba(134, 171, 255, 0.68);
+}
+
+html.dark .stayside-landmark--water {
+  color: rgba(134, 171, 255, 0.38);
+}

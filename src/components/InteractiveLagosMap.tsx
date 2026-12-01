@@ -19,6 +19,21 @@ import {
 
 const LAGOS_DEFAULT_CENTER: [number, number] = [6.4549, 3.4346];
 
+const LAGOS_LANDMARKS: { name: string; lat: number; lng: number; kind: "area" | "landmark" | "water" }[] = [
+  { name: "Ikoyi", lat: 6.4585, lng: 3.4346, kind: "area" },
+  { name: "Victoria Island", lat: 6.4281, lng: 3.4219, kind: "area" },
+  { name: "Lekki Phase 1", lat: 6.4495, lng: 3.4765, kind: "area" },
+  { name: "Ikeja GRA", lat: 6.5833, lng: 3.3562, kind: "area" },
+  { name: "Yaba", lat: 6.5095, lng: 3.3711, kind: "area" },
+  { name: "Surulere", lat: 6.4969, lng: 3.3566, kind: "area" },
+  { name: "Eko Atlantic", lat: 6.4125, lng: 3.409, kind: "landmark" },
+  { name: "MMIA Airport", lat: 6.5774, lng: 3.3212, kind: "landmark" },
+  { name: "Lekki-Ikoyi Bridge", lat: 6.4512, lng: 3.4535, kind: "landmark" },
+  { name: "Third Mainland Bridge", lat: 6.5025, lng: 3.3975, kind: "landmark" },
+  { name: "National Theatre", lat: 6.4769, lng: 3.3687, kind: "landmark" },
+  { name: "Lagos Lagoon", lat: 6.492, lng: 3.448, kind: "water" },
+];
+
 export function InteractiveLagosMap({
   hotels,
   anchor,
@@ -74,6 +89,22 @@ export function InteractiveLagosMap({
 
     L.control.zoom({ position: "topright" }).addTo(map);
     map.attributionControl?.setPrefix(false);
+
+    const landmarksGroup = L.layerGroup().addTo(map);
+    for (const lm of LAGOS_LANDMARKS) {
+      const icon = L.divIcon({
+        className: "stayside-landmark-wrapper",
+        html: `<span class="stayside-landmark stayside-landmark--${lm.kind}">${lm.name}</span>`,
+        iconSize: [140, 18],
+        iconAnchor: [70, 9],
+      });
+      L.marker([lm.lat, lm.lng], {
+        icon,
+        interactive: false,
+        keyboard: false,
+        zIndexOffset: -200,
+      }).addTo(landmarksGroup);
+    }
 
     const routeGroup = L.layerGroup().addTo(map);
     const markersGroup = L.layerGroup().addTo(map);
