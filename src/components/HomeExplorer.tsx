@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -21,13 +22,28 @@ import {
 import { StaysideLogoMark } from "@/components/StaysideLogo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import {
+  getAnchorCoords,
   haversineKm,
+  LAGOS_AREA_COORDS,
   LOCATION_CHANGE_EVENT,
   openLocationPicker,
   readUserLocation,
   type UserLocationPref,
 } from "@/lib/location";
 import { formatNaira } from "@/types/database";
+
+const InteractiveLagosMap = dynamic(
+  () =>
+    import("@/components/InteractiveLagosMap").then(
+      (m) => m.InteractiveLagosMap
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-[460px] w-full animate-pulse rounded-[24px] bg-brand-bg lg:h-[560px]" />
+    ),
+  }
+);
 
 const ROTATING_HEADLINES = [
   "Need a stay till 4pm?",
@@ -138,6 +154,8 @@ export function HomeExplorer({
   const router = useRouter();
   const [areaFilter, setAreaFilter] = useState<string>("All");
   const [typeFilter, setTypeFilter] = useState<"all" | "hotel" | "shortlet" | "apartment">("all");
+  const [viewMode, setViewMode] = useState<"list" | "map">("list");
+  const [selectedMapHotelId, setSelectedMapHotelId] = useState<string>("");
   const [userLoc, setUserLoc] = useState<UserLocationPref | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [headlineIdx, setHeadlineIdx] = useState(0);
@@ -191,6 +209,16 @@ export function HomeExplorer({
     return () => window.removeEventListener(LOCATION_CHANGE_EVENT, syncLocation);
   }, []);
 
+  // Anchor point for km-distance badges (GPS first, else chosen Lagos area centroid)
+  const distanceAnchor = useMemo(() => {
+    const fromPref = getAnchorCoords(userLoc);
+    if (fromPref) return fromPref;
+    if (areaFilter !== "All" && LAGOS_AREA_COORDS[areaFilter]) {
+      return { ...LAGOS_AREA_COORDS[areaFilter], isGps: false };
+    }
+    return null;
+  }, [userLoc, areaFilter]);
+
   const filtered = useMemo(() => {
     const list = hotels.filter((h) => {
       if (typeFilter !== "all" && (h.property_type ?? "hotel") !== typeFilter) {
@@ -208,25 +236,27 @@ export function HomeExplorer({
       return true;
     });
 
-    // If user enabled GPS in onboarding, sort closest-first using Haversine km
-    if (userLoc?.lat != null && userLoc?.lng != null) {
-      const uLat = userLoc.lat;
-      const uLng = userLoc.lng;
+    if (distanceAnchor) {
       return [...list].sort((a, b) => {
         const distA =
           a.lat != null && a.lng != null
-            ? haversineKm(uLat, uLng, a.lat, a.lng)
+            ? haversineKm(distanceAnchor.lat, distanceAnchor.lng, a.lat, a.lng)
             : 999;
         const distB =
           b.lat != null && b.lng != null
-            ? haversineKm(uLat, uLng, b.lat, b.lng)
+            ? haversineKm(distanceAnchor.lat, distanceAnchor.lng, b.lat, b.lng)
             : 999;
         return distA - distB;
       });
     }
 
     return list;
-  }, [hotels, areaFilter, typeFilter, searchQuery, userLoc]);
+  }, [hotels, areaFilter, typeFilter, searchQuery, distanceAnchor]);
+
+  function getHotelDistance(h: HotelWithRooms): number | null {
+    if (!distanceAnchor || h.lat == null || h.lng == null) return null;
+    return haversineKm(distanceAnchor.lat, distanceAnchor.lng, h.lat, h.lng);
+  }
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -453,48 +483,113 @@ export function HomeExplorer({
           </div>
         </div>
 
-        {/* Area Quick Filter Pills */}
-        <div className="mb-6 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setAreaFilter("All")}
-            className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-              areaFilter === "All"
-                ? "bg-brand-ink text-white"
-                : "bg-brand-bg text-brand-muted hover:text-brand-ink"
-            }`}
-          >
-            All Lagos ({filtered.length})
-          </button>
-          {areas.map((area) => (
+        {/* Area Quick Filter Pills + List/Map Toggle */}
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             <button
-              key={area}
               type="button"
-              onClick={() => setAreaFilter(areaFilter === area ? "All" : area)}
+              onClick={() => setAreaFilter("All")}
               className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                areaFilter === area
+                areaFilter === "All"
                   ? "bg-brand-ink text-white"
                   : "bg-brand-bg text-brand-muted hover:text-brand-ink"
               }`}
             >
-              {area}
+              All Lagos ({filtered.length})
             </button>
-          ))}
+            {areas.map((area) => (
+              <button
+                key={area}
+                type="button"
+                onClick={() => setAreaFilter(areaFilter === area ? "All" : area)}
+                className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  areaFilter === area
+                    ? "bg-brand-ink text-white"
+                    : "bg-brand-bg text-brand-muted hover:text-brand-ink"
+                }`}
+              >
+                {area}
+              </button>
+            ))}
+          </div>
+
+          {/* Airbnb-style List / Map Toggle */}
+          <div className="inline-flex items-center rounded-full border border-brand-border bg-brand-bg p-1">
+            <button
+              type="button"
+              onClick={() => setViewMode("list")}
+              className={`cursor-pointer rounded-full px-3.5 py-1 text-xs font-bold transition ${
+                viewMode === "list"
+                  ? "bg-white text-brand-ink shadow-xs"
+                  : "text-brand-muted hover:text-brand-ink"
+              }`}
+            >
+              List
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("map")}
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-3.5 py-1 text-xs font-bold transition ${
+                viewMode === "map"
+                  ? "bg-brand-primary text-white shadow-xs"
+                  : "text-brand-muted hover:text-brand-ink"
+              }`}
+            >
+              <PinIcon className="h-3.5 w-3.5" />
+              Map
+            </button>
+          </div>
         </div>
 
         {filtered.length === 0 ? (
           <div className="rounded-3xl bg-brand-bg p-10 text-center text-sm text-brand-muted">
-            No hotels matched that filter.{" "}
+            No stays matched that filter.{" "}
             <button
               type="button"
               onClick={() => {
                 setAreaFilter("All");
+                setTypeFilter("all");
                 setSearchQuery("");
               }}
               className="cursor-pointer font-bold text-brand-primary underline"
             >
-              Show all Lagos hotels
+              Show all Lagos stays
             </button>
+          </div>
+        ) : viewMode === "map" ? (
+          <div className="grid items-start gap-5 lg:grid-cols-12">
+            {/* Left Scrollable Stay List */}
+            <div className="order-2 space-y-3 lg:order-1 lg:col-span-5 lg:max-h-[560px] lg:overflow-y-auto lg:pr-1">
+              {filtered.map((hotel) => {
+                const isSelected =
+                  (selectedMapHotelId || filtered[0]?.id) === hotel.id;
+                return (
+                  <div
+                    key={hotel.id}
+                    onMouseEnter={() => setSelectedMapHotelId(hotel.id)}
+                    onClick={() => setSelectedMapHotelId(hotel.id)}
+                    className={`rounded-[16px] transition ${
+                      isSelected ? "ring-2 ring-brand-primary" : ""
+                    }`}
+                  >
+                    <HotelCardCompact
+                      hotel={hotel}
+                      distanceKm={getHotelDistance(hotel)}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Right Interactive Lagos Price-Pin Map */}
+            <div className="order-1 lg:order-2 lg:col-span-7">
+              <InteractiveLagosMap
+                hotels={filtered}
+                anchor={distanceAnchor}
+                selectedId={selectedMapHotelId || filtered[0]?.id}
+                onSelect={setSelectedMapHotelId}
+              />
+            </div>
           </div>
         ) : (
           <div className="no-scrollbar -mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-4 md:mx-0 md:grid md:grid-cols-3 md:gap-6 md:overflow-visible md:px-0">
@@ -503,7 +598,10 @@ export function HomeExplorer({
                 key={hotel.id}
                 className="w-[268px] shrink-0 snap-start md:w-auto"
               >
-                <HotelCardFeatured hotel={hotel} />
+                <HotelCardFeatured
+                  hotel={hotel}
+                  distanceKm={getHotelDistance(hotel)}
+                />
               </div>
             ))}
           </div>

@@ -8,7 +8,8 @@ import {
   type Hotel,
   type RoomType,
 } from "@/types/database";
-import { HeartIcon, StarFilledIcon } from "@/components/Icons";
+import { HeartIcon, PinIcon, StarFilledIcon } from "@/components/Icons";
+import { formatDistanceKm } from "@/lib/location";
 import { useWishlist } from "@/lib/wishlist";
 
 export type HotelWithRooms = Hotel & { room_types: RoomType[] };
@@ -43,14 +44,17 @@ export function getHotelDisplayRating(slug: string): string {
 export function HotelCardFeatured({
   hotel,
   preferStay = "all",
+  distanceKm = null,
 }: {
   hotel: HotelWithRooms;
   preferStay?: "all" | "day" | "night";
+  distanceKm?: number | null;
 }) {
   const wishlist = useWishlist();
   const liked = wishlist.has(hotel.id);
   const { lowestNight, lowestDay } = getHotelPriceSummary(hotel);
   const rating = getHotelDisplayRating(hotel.slug);
+  const distanceLabel = formatDistanceKm(distanceKm);
 
   const primaryPrice =
     preferStay === "night" && lowestNight !== null
@@ -111,6 +115,13 @@ export function HotelCardFeatured({
           <p className="truncate text-[12px] font-normal leading-[1.5] text-brand-muted">
             {hotel.address}
           </p>
+
+          {distanceLabel && (
+            <p className="inline-flex items-center gap-1 pt-0.5 text-[11px] font-semibold text-brand-primary">
+              <PinIcon className="h-3 w-3 shrink-0" />
+              {distanceLabel}
+            </p>
+          )}
         </div>
 
         <div className="mt-[14px] flex items-baseline justify-between gap-2">
@@ -135,9 +146,16 @@ export function HotelCardFeatured({
 /**
  * Compact horizontal list card matching HotelIQ's "Popular Hotel" card (718:4621).
  */
-export function HotelCardCompact({ hotel }: { hotel: HotelWithRooms }) {
+export function HotelCardCompact({
+  hotel,
+  distanceKm = null,
+}: {
+  hotel: HotelWithRooms;
+  distanceKm?: number | null;
+}) {
   const { lowestNight, lowestDay } = getHotelPriceSummary(hotel);
   const rating = getHotelDisplayRating(hotel.slug);
+  const distanceLabel = formatDistanceKm(distanceKm);
 
   return (
     <Link
@@ -172,6 +190,13 @@ export function HotelCardCompact({ hotel }: { hotel: HotelWithRooms }) {
           <p className="truncate text-[12px] font-normal leading-[1.5] text-brand-muted">
             {hotel.address}
           </p>
+
+          {distanceLabel && (
+            <p className="inline-flex items-center gap-1 pt-0.5 text-[11px] font-semibold text-brand-primary">
+              <PinIcon className="h-3 w-3 shrink-0" />
+              {distanceLabel}
+            </p>
+          )}
         </div>
 
         <div className="flex items-baseline justify-between gap-2">

@@ -10,6 +10,17 @@ export interface UserLocationPref {
   label: string; // e.g. "Near You" or "Lekki, Lagos" or "All Lagos"
 }
 
+export const LAGOS_AREA_COORDS: Record<string, { lat: number; lng: number }> = {
+  Lekki: { lat: 6.4474, lng: 3.4723 },
+  "Victoria Island": { lat: 6.4281, lng: 3.4219 },
+  Ikoyi: { lat: 6.4549, lng: 3.4346 },
+  Ikeja: { lat: 6.5833, lng: 3.3562 },
+  Yaba: { lat: 6.5095, lng: 3.3711 },
+  Surulere: { lat: 6.4969, lng: 3.3566 },
+  Ajah: { lat: 6.4698, lng: 3.5852 },
+  "Banana Island": { lat: 6.4652, lng: 3.4573 },
+};
+
 const LOCATION_KEY = "stayside_location_v1";
 export const LOCATION_CHANGE_EVENT = "stayside:location-change";
 export const OPEN_LOCATION_PICKER_EVENT = "stayside:open-location-picker";
@@ -40,6 +51,20 @@ export function openLocationPicker(): void {
   window.dispatchEvent(new Event(OPEN_LOCATION_PICKER_EVENT));
 }
 
+export function getAnchorCoords(
+  pref: UserLocationPref | null
+): { lat: number; lng: number; isGps: boolean } | null {
+  if (!pref) return null;
+  if (pref.lat != null && pref.lng != null) {
+    return { lat: pref.lat, lng: pref.lng, isGps: true };
+  }
+  if (pref.area && pref.area !== "All" && LAGOS_AREA_COORDS[pref.area]) {
+    const c = LAGOS_AREA_COORDS[pref.area];
+    return { lat: c.lat, lng: c.lng, isGps: false };
+  }
+  return null;
+}
+
 export function haversineKm(
   lat1: number,
   lng1: number,
@@ -58,4 +83,11 @@ export function haversineKm(
       Math.sin(dLng / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return Math.round(R * c * 10) / 10;
+}
+
+export function formatDistanceKm(km: number | null | undefined): string | null {
+  if (km == null || !Number.isFinite(km)) return null;
+  if (km < 0.2) return "Right nearby";
+  if (km < 1) return `${Math.round(km * 1000)} m away`;
+  return `${km.toFixed(1)} km away`;
 }

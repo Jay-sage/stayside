@@ -174,3 +174,55 @@ html.dark select option {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Custom Leaflet Naira Price Pins */
+.stayside-price-pin-wrapper,
+.stayside-user-pin {
+  background: transparent;
+  border: none;
+}
+
+.stayside-price-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 10px;
+  border-radius: 9999px;
+  background-color: #ffffff;
+  color: #17243a;
+  font-family: var(--font-jakarta);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  border: 1.5px solid rgba(23, 36, 58, 0.14);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.18);
+  transition: transform 160ms ease, background-color 160ms ease, color 160ms ease;
+  cursor: pointer;
+}
+
+.stayside-price-pin:hover {
+  transform: scale(1.08);
+  background-color: #2457d6;
+  color: #ffffff;
+  border-color: #2457d6;
+}
+
+.stayside-price-pin--active {
+  transform: scale(1.12);
+  background-color: #ff7138;
+  color: #ffffff;
+  border-color: #ffffff;
+  box-shadow: 0 6px 20px rgba(255, 113, 56, 0.45);
+}
+
+html.dark .stayside-price-pin {
+  background-color: #141f36;
+  color: #f1f5ff;
+  border-color: #364e7d;
+}
+
+html.dark .stayside-price-pin--active {
+  background-color: #ff7138;
+  color: #ffffff;
+  border-color: #ffffff;
+}
