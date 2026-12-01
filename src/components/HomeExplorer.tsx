@@ -20,6 +20,13 @@ import {
 } from "@/components/Icons";
 import { StaysideLogoMark } from "@/components/StaysideLogo";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import {
+  haversineKm,
+  LOCATION_CHANGE_EVENT,
+  openLocationPicker,
+  readUserLocation,
+  type UserLocationPref,
+} from "@/lib/location";
 import { formatNaira } from "@/types/database";
 
 const ROTATING_HEADLINES = [
@@ -131,6 +138,7 @@ export function HomeExplorer({
   const router = useRouter();
   const [areaFilter, setAreaFilter] = useState<string>("All");
   const [typeFilter, setTypeFilter] = useState<"all" | "hotel" | "shortlet" | "apartment">("all");
+  const [userLoc, setUserLoc] = useState<UserLocationPref | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [headlineIdx, setHeadlineIdx] = useState(0);
   const [activeStep, setActiveStep] = useState(0);
@@ -169,8 +177,22 @@ export function HomeExplorer({
     setStepProgress(0);
   }
 
+  // Sync location preference chosen in OnboardingModal
+  useEffect(() => {
+    function syncLocation() {
+      const pref = readUserLocation();
+      if (!pref) return;
+      setUserLoc(pref);
+      if (pref.area) setAreaFilter(pref.area);
+      if (pref.stayType) setTypeFilter(pref.stayType);
+    }
+    syncLocation();
+    window.addEventListener(LOCATION_CHANGE_EVENT, syncLocation);
+    return () => window.removeEventListener(LOCATION_CHANGE_EVENT, syncLocation);
+  }, []);
+
   const filtered = useMemo(() => {
-    return hotels.filter((h) => {
+    const list = hotels.filter((h) => {
       if (typeFilter !== "all" && (h.property_type ?? "hotel") !== typeFilter) {
         return false;
       }
@@ -185,7 +207,26 @@ export function HomeExplorer({
       }
       return true;
     });
-  }, [hotels, areaFilter, typeFilter, searchQuery]);
+
+    // If user enabled GPS in onboarding, sort closest-first using Haversine km
+    if (userLoc?.lat != null && userLoc?.lng != null) {
+      const uLat = userLoc.lat;
+      const uLng = userLoc.lng;
+      return [...list].sort((a, b) => {
+        const distA =
+          a.lat != null && a.lng != null
+            ? haversineKm(uLat, uLng, a.lat, a.lng)
+            : 999;
+        const distB =
+          b.lat != null && b.lng != null
+            ? haversineKm(uLat, uLng, b.lat, b.lng)
+            : 999;
+        return distA - distB;
+      });
+    }
+
+    return list;
+  }, [hotels, areaFilter, typeFilter, searchQuery, userLoc]);
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -245,10 +286,14 @@ export function HomeExplorer({
               <p className="font-jakarta text-sm font-extrabold leading-none text-white">
                 Stayside
               </p>
-              <p className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-white/85">
+              <button
+                type="button"
+                onClick={openLocationPicker}
+                className="mt-0.5 flex cursor-pointer items-center gap-1 text-[11px] font-medium text-white/90 underline-offset-2 hover:underline"
+              >
                 <PinIcon className="h-3 w-3 text-[#FFD33C]" />
-                Lagos, Nigeria
-              </p>
+                {userLoc?.label || "Lagos, Nigeria"} ▾
+              </button>
             </div>
           </div>
 
@@ -357,8 +402,20 @@ export function HomeExplorer({
               Available Today · 10am–4pm
             </span>
             <h2 className="mt-1 font-jakarta text-2xl font-extrabold tracking-tight text-brand-ink md:text-3xl">
-              Featured Lagos Day Stays
+              {userLoc?.label && userLoc.label !== "All Lagos"
+                ? `Stays ${userLoc.label === "Near You" ? "Near You" : `in ${userLoc.label.replace(", Lagos", "")}`}`
+                : "Featured Lagos Day Stays"}
             </h2>
+            {userLoc && (
+              <button
+                type="button"
+                onClick={openLocationPicker}
+                className="mt-1 inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-brand-primary hover:underline"
+              >
+                <PinIcon className="h-3.5 w-3.5" />
+                {userLoc.label} · Change location
+              </button>
+            )}
           </div>
 
           {/* Property Type Filter Pills */}
