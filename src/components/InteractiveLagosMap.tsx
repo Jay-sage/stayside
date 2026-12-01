@@ -40,12 +40,23 @@ export function InteractiveLagosMap({
   const [internalSelectedId, setInternalSelectedId] = useState<string>(
     hotels[0]?.id ?? ""
   );
+  const [isDark, setIsDark] = useState(false);
+  const cartoApiKey = process.env.NEXT_PUBLIC_CARTO_API_KEY?.trim() || "";
 
   const activeId = controlledSelectedId ?? internalSelectedId;
   const activeHotel = useMemo(
     () => hotels.find((h) => h.id === activeId) ?? hotels[0] ?? null,
     [hotels, activeId]
   );
+
+  // Track dark mode so Carto switches cleanly between Voyager & Dark Matter
+  useEffect(() => {
+    const sync = () =>
+      setIsDark(document.documentElement.classList.contains("dark"));
+    sync();
+    window.addEventListener("stayside:theme-change", sync);
+    return () => window.removeEventListener("stayside:theme-change", sync);
+  }, []);
 
   // Initialize Leaflet map once
   useEffect(() => {
@@ -72,7 +83,7 @@ export function InteractiveLagosMap({
     };
   }, []);
 
-  // Use free OpenStreetMap street tiles (zero API key); dark mode styled via CSS filter
+  // Use Carto Voyager / Dark Matter when NEXT_PUBLIC_CARTO_API_KEY is configured, else fallback to OpenStreetMap
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -81,14 +92,28 @@ export function InteractiveLagosMap({
       map.removeLayer(tileLayerRef.current);
     }
 
-    tileLayerRef.current = L.tileLayer(
-      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-      {
-        maxZoom: 19,
-        attribution: "&copy; OpenStreetMap contributors",
-      }
-    ).addTo(map);
-  }, []);
+    if (cartoApiKey) {
+      const style = isDark ? "dark_all" : "rastertiles/voyager";
+      tileLayerRef.current = L.tileLayer(
+        `https://{s}.basemaps.cartocdn.com/${style}/{z}/{x}/{y}{r}.png?api_key=${encodeURIComponent(
+          cartoApiKey
+        )}`,
+        {
+          subdomains: "abcd",
+          maxZoom: 19,
+          attribution: "&copy; OpenStreetMap &copy; CARTO",
+        }
+      ).addTo(map);
+    } else {
+      tileLayerRef.current = L.tileLayer(
+        "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        {
+          maxZoom: 19,
+          attribution: "&copy; OpenStreetMap contributors",
+        }
+      ).addTo(map);
+    }
+  }, [cartoApiKey, isDark]);
 
   // Render clickable Naira price pins + pulsing user location dot
   useEffect(() => {
@@ -182,7 +207,10 @@ export function InteractiveLagosMap({
       className={`relative w-full overflow-hidden rounded-[24px] border border-brand-border/80 bg-brand-bg shadow-[0_12px_40px_rgba(23,36,58,0.12)] ${heightClass}`}
     >
       {/* Leaflet Map Canvas */}
-      <div ref={containerRef} className="h-full w-full" />
+      <div
+        ref={containerRef}
+        className={`h-full w-full ${cartoApiKey ? "stayside-carto-map" : "stayside-osm-map"}`}
+      />
 
       {/* Top-Left Live Count Pill */}
       <div className="pointer-events-none absolute top-3.5 left-3.5 z-[400] inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-bold text-brand-ink shadow-md backdrop-blur">
