@@ -40,22 +40,12 @@ export function InteractiveLagosMap({
   const [internalSelectedId, setInternalSelectedId] = useState<string>(
     hotels[0]?.id ?? ""
   );
-  const [isDark, setIsDark] = useState(false);
 
   const activeId = controlledSelectedId ?? internalSelectedId;
   const activeHotel = useMemo(
     () => hotels.find((h) => h.id === activeId) ?? hotels[0] ?? null,
     [hotels, activeId]
   );
-
-  // Track dark mode so map tiles match Stayside's Midnight-Ink theme
-  useEffect(() => {
-    const sync = () =>
-      setIsDark(document.documentElement.classList.contains("dark"));
-    sync();
-    window.addEventListener("stayside:theme-change", sync);
-    return () => window.removeEventListener("stayside:theme-change", sync);
-  }, []);
 
   // Initialize Leaflet map once
   useEffect(() => {
@@ -82,7 +72,7 @@ export function InteractiveLagosMap({
     };
   }, []);
 
-  // Switch tile theme cleanly between CartoDB Voyager (light) & Dark Matter (dark)
+  // Use free OpenStreetMap street tiles (zero API key); dark mode styled via CSS filter
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -91,16 +81,14 @@ export function InteractiveLagosMap({
       map.removeLayer(tileLayerRef.current);
     }
 
-    const tileUrl = isDark
-      ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-      : "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
-
-    tileLayerRef.current = L.tileLayer(tileUrl, {
-      subdomains: "abcd",
-      maxZoom: 19,
-      attribution: "&copy; OpenStreetMap &copy; CARTO",
-    }).addTo(map);
-  }, [isDark]);
+    tileLayerRef.current = L.tileLayer(
+      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap contributors",
+      }
+    ).addTo(map);
+  }, []);
 
   // Render clickable Naira price pins + pulsing user location dot
   useEffect(() => {
@@ -167,9 +155,14 @@ export function InteractiveLagosMap({
     }
 
     if (boundsPoints.length > 1) {
-      map.fitBounds(boundsPoints, { padding: [46, 46], maxZoom: 14 });
+      map.fitBounds(boundsPoints, {
+        paddingTopLeft: [48, 64],
+        paddingBottomRight: [48, 165],
+        maxZoom: 14,
+      });
     } else if (boundsPoints.length === 1) {
-      map.setView(boundsPoints[0], 13);
+      // Offset slightly downward so the single pin sits clearly above the floating preview card
+      map.setView([boundsPoints[0][0] - 0.008, boundsPoints[0][1]], 13);
     }
   }, [hotels, anchor, activeHotel?.id, onSelect]);
 

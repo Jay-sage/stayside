@@ -224,7 +224,12 @@ export function HomeExplorer({
       if (typeFilter !== "all" && (h.property_type ?? "hotel") !== typeFilter) {
         return false;
       }
-      if (areaFilter !== "All" && h.area !== areaFilter) return false;
+      if (
+        areaFilter !== "All" &&
+        !h.area.toLowerCase().includes(areaFilter.toLowerCase())
+      ) {
+        return false;
+      }
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const hit =
