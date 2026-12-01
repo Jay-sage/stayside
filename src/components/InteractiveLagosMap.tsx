@@ -71,12 +71,17 @@ export function InteractiveLagosMap({
     });
 
     L.control.zoom({ position: "topright" }).addTo(map);
+    map.attributionControl?.setPrefix(false);
     const layerGroup = L.layerGroup().addTo(map);
 
     mapRef.current = map;
     markersLayerRef.current = layerGroup;
 
+    // Ensure tiles paint cleanly once container layout settles
+    const resizeTimer = window.setTimeout(() => map.invalidateSize(), 120);
+
     return () => {
+      window.clearTimeout(resizeTimer);
       map.remove();
       mapRef.current = null;
       markersLayerRef.current = null;
@@ -96,12 +101,12 @@ export function InteractiveLagosMap({
     if (mapStyle === "carto" && cartoApiKey) {
       const style = isDark ? "dark_all" : "rastertiles/voyager";
       tileLayerRef.current = L.tileLayer(
-        `https://basemaps.cartocdn.com/${style}/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(
+        `https://basemaps.cartocdn.com/${style}/{z}/{x}/{y}.png?key=${encodeURIComponent(
           cartoApiKey
         )}`,
         {
           maxZoom: 19,
-          attribution: "&copy; OpenStreetMap &copy; CARTO",
+          attribution: "&copy; OSM &copy; CARTO",
         }
       ).addTo(map);
     } else {
@@ -109,10 +114,12 @@ export function InteractiveLagosMap({
         "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
         {
           maxZoom: 19,
-          attribution: "&copy; OpenStreetMap contributors",
+          attribution: "&copy; OpenStreetMap",
         }
       ).addTo(map);
     }
+    tileLayerRef.current.bringToBack();
+    map.invalidateSize();
   }, [mapStyle, cartoApiKey, isDark]);
 
   // Render clickable Naira price pins + pulsing user location dot
