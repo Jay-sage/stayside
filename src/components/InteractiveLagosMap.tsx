@@ -204,17 +204,14 @@ export function InteractiveLagosMap({
 
   return (
     <div
-      className={`relative w-full overflow-hidden rounded-[24px] border border-brand-border/80 bg-brand-bg shadow-[0_12px_40px_rgba(23,36,58,0.12)] ${heightClass}`}
+      className={`relative w-full overflow-hidden rounded-[24px] border border-brand-border/80 bg-brand-bg shadow-[0_12px_40px_rgba(23,36,58,0.12)] ${heightClass} ${
+        mapStyle === "carto" && cartoApiKey
+          ? "stayside-carto-map"
+          : "stayside-osm-map"
+      }`}
     >
-      {/* Leaflet Map Canvas */}
-      <div
-        ref={containerRef}
-        className={`h-full w-full ${
-          mapStyle === "carto" && cartoApiKey
-            ? "stayside-carto-map"
-            : "stayside-osm-map"
-        }`}
-      />
+      {/* Leaflet Map Canvas — keep className static so React never strips Leaflet's .leaflet-container class */}
+      <div ref={containerRef} className="h-full w-full" />
 
       {/* Top-Left Live Count Pill + OSM / Carto Comparison Toggle */}
       <div className="absolute top-3.5 left-3.5 z-[400] flex items-center gap-2">
