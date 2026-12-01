@@ -1,7 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { formatNaira, formatTimeShort, type Hotel, type RoomType } from "@/types/database";
+import {
+  formatNaira,
+  formatPropertyType,
+  formatTimeShort,
+  type Hotel,
+  type RoomType,
+} from "@/types/database";
 import { HeartIcon, StarFilledIcon } from "@/components/Icons";
 import { useWishlist } from "@/lib/wishlist";
 
@@ -67,6 +73,10 @@ export function HotelCardFeatured({
             />
           ) : null}
         </Link>
+
+        <span className="pointer-events-none absolute top-[12px] left-[12px] rounded-full bg-[#17243A]/75 px-2.5 py-1 text-[10px] font-bold tracking-wide text-white backdrop-blur-xs">
+          {formatPropertyType(hotel.property_type)}
+        </span>
 
         <button
           type="button"

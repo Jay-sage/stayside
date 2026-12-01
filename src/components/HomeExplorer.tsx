@@ -23,9 +23,9 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { formatNaira } from "@/types/database";
 
 const ROTATING_HEADLINES = [
-  "Need a room till 4pm?",
-  "Hotels, On Your Terms.",
-  "Rest, work, or recharge.",
+  "Need a stay till 4pm?",
+  "Stays, On Your Terms.",
+  "Hotels, shortlets & apartments.",
   "Lagos day stays, sorted.",
 ];
 
@@ -130,6 +130,7 @@ export function HomeExplorer({
 }) {
   const router = useRouter();
   const [areaFilter, setAreaFilter] = useState<string>("All");
+  const [typeFilter, setTypeFilter] = useState<"all" | "hotel" | "shortlet" | "apartment">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [headlineIdx, setHeadlineIdx] = useState(0);
   const [activeStep, setActiveStep] = useState(0);
@@ -170,6 +171,9 @@ export function HomeExplorer({
 
   const filtered = useMemo(() => {
     return hotels.filter((h) => {
+      if (typeFilter !== "all" && (h.property_type ?? "hotel") !== typeFilter) {
+        return false;
+      }
       if (areaFilter !== "All" && h.area !== areaFilter) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
@@ -181,7 +185,7 @@ export function HomeExplorer({
       }
       return true;
     });
-  }, [hotels, areaFilter, searchQuery]);
+  }, [hotels, areaFilter, typeFilter, searchQuery]);
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -265,7 +269,7 @@ export function HomeExplorer({
         <div className="relative z-10 mx-auto my-auto w-full max-w-4xl px-5 py-12 text-center sm:py-16 md:py-20">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/95 px-3.5 py-1.5 text-xs font-bold text-brand-ink shadow-md backdrop-blur">
             <SunIcon className="h-4 w-4 text-brand-accent" />
-            Lagos Day-Stay Hotels · 10am – 4pm
+            Lagos Hotels, Shortlets &amp; Apartments · 10am – 4pm
           </span>
 
           <h1 className="mt-5 min-h-[1.2em] overflow-hidden font-jakarta text-4xl font-extrabold tracking-tight text-white drop-shadow-[0_4px_20px_rgba(10,20,45,0.45)] sm:text-5xl md:text-6xl">
@@ -278,7 +282,7 @@ export function HomeExplorer({
           </h1>
 
           <p className="mx-auto mt-4 max-w-xl text-sm font-medium leading-relaxed text-white/95 drop-shadow-[0_2px_12px_rgba(10,20,45,0.5)] sm:text-base">
-            Book verified luxury &amp; boutique hotels in Lagos for the day—work, unwind, or recharge without paying for a full night.
+            Book verified hotels, shortlets, and serviced apartments in Lagos for the day—work, shoot, or recharge without paying for a full night.
           </p>
 
           {/* Detached Floating White Search Pill */}
@@ -347,7 +351,7 @@ export function HomeExplorer({
           SECTION 2: LIVE LAGOS DAY-STAY HOTELS (Crisp White Canvas)
          ===================================================================== */}
       <section className="mx-auto max-w-6xl px-5 py-12 md:px-6 md:py-16">
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-brand-primary">
               Available Today · 10am–4pm
@@ -357,39 +361,68 @@ export function HomeExplorer({
             </h2>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setAreaFilter("All")}
-              className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                areaFilter === "All"
-                  ? "bg-brand-primary text-white"
-                  : "bg-brand-bg text-brand-muted hover:text-brand-ink"
-              }`}
-            >
-              All ({hotels.length})
-            </button>
-            {areas.map((area) => (
-              <button
-                key={area}
-                type="button"
-                onClick={() => setAreaFilter(areaFilter === area ? "All" : area)}
-                className={`hidden cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition sm:inline-block ${
-                  areaFilter === area
-                    ? "bg-brand-primary text-white"
-                    : "bg-brand-bg text-brand-muted hover:text-brand-ink"
-                }`}
-              >
-                {area}
-              </button>
-            ))}
+          {/* Property Type Filter Pills */}
+          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto">
+            {(
+              [
+                { id: "all", label: "All Stays" },
+                { id: "hotel", label: "Hotels" },
+                { id: "shortlet", label: "Shortlets" },
+                { id: "apartment", label: "Apartments" },
+              ] as const
+            ).map((item) => {
+              const active = typeFilter === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTypeFilter(item.id)}
+                  className={`shrink-0 cursor-pointer rounded-full px-4 py-1.5 text-xs font-bold transition ${
+                    active
+                      ? "bg-brand-primary text-white shadow-xs"
+                      : "bg-brand-bg text-brand-muted hover:text-brand-ink"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
             <Link
               href="/hotels"
-              className="pl-2 text-xs font-bold text-brand-primary hover:underline"
+              className="shrink-0 pl-2 text-xs font-bold text-brand-primary hover:underline"
             >
               See all →
             </Link>
           </div>
+        </div>
+
+        {/* Area Quick Filter Pills */}
+        <div className="mb-6 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setAreaFilter("All")}
+            className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+              areaFilter === "All"
+                ? "bg-brand-ink text-white"
+                : "bg-brand-bg text-brand-muted hover:text-brand-ink"
+            }`}
+          >
+            All Lagos ({filtered.length})
+          </button>
+          {areas.map((area) => (
+            <button
+              key={area}
+              type="button"
+              onClick={() => setAreaFilter(areaFilter === area ? "All" : area)}
+              className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                areaFilter === area
+                  ? "bg-brand-ink text-white"
+                  : "bg-brand-bg text-brand-muted hover:text-brand-ink"
+              }`}
+            >
+              {area}
+            </button>
+          ))}
         </div>
 
         {filtered.length === 0 ? (
@@ -595,10 +628,10 @@ export function HomeExplorer({
       <section className="mx-auto max-w-6xl px-5 py-16 md:px-6">
         <div className="mb-8 text-center">
           <h2 className="font-jakarta text-2xl font-extrabold tracking-tight text-brand-ink sm:text-3xl">
-            Built for Guests &amp; Lagos Hotels
+            Built for Guests &amp; Lagos Property Owners
           </h2>
           <p className="mt-2 text-sm text-brand-muted">
-            One platform connecting daytime travelers with Lagos&apos;s best rooms.
+            One platform connecting daytime guests with Lagos&apos;s best hotels, shortlets &amp; apartments.
           </p>
         </div>
 
@@ -637,15 +670,15 @@ export function HomeExplorer({
             </div>
           </Link>
 
-          {/* For Hotels Card — Visual Illustrated Card */}
+          {/* For Property Owners Card — Visual Illustrated Card linking to /partner */}
           <Link
-            href="/login"
+            href="/partner"
             className="group relative flex min-h-[300px] flex-col justify-end overflow-hidden rounded-[24px] border-2 border-brand-ink bg-day-bg p-7 shadow-sm transition hover:-translate-y-0.5 hover:shadow-xl sm:min-h-[340px]"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/images/card-partner-hotel.svg?v=2"
-              alt="Partner Your Lagos Hotel with Stayside"
+              alt="List Your Hotel, Shortlet or Apartment on Stayside"
               className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center transition duration-500 group-hover:scale-[1.03]"
             />
             <div
@@ -659,14 +692,14 @@ export function HomeExplorer({
             <div className="relative z-10 flex items-end justify-between gap-4">
               <div>
                 <span className="inline-block rounded-full bg-white/20 px-3 py-1 text-[11px] font-bold text-[#FFD33C] backdrop-blur-xs">
-                  For Lagos Hotels
+                  Hotels · Shortlets · Apartments
                 </span>
                 <h3 className="mt-2 font-jakarta text-2xl font-extrabold text-white">
-                  Partner Your Hotel
+                  List Your Property
                 </h3>
               </div>
               <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full !bg-white px-4 py-2.5 text-xs font-extrabold !text-[#17243A] shadow-md transition group-hover:!bg-[#FFD33C]">
-                Partner Sign In →
+                Become a Partner →
               </span>
             </div>
           </Link>

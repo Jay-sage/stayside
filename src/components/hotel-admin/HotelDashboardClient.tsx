@@ -147,10 +147,10 @@ export function HotelDashboardClient({
           <div className="mb-6">
             <div className="flex items-center justify-between gap-2">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-muted">
-                Hotel Portal
+                Partner Portal
               </p>
               <span className="rounded-full bg-brand-bg px-2 py-0.5 text-[10px] font-bold text-brand-muted">
-                {branches.length} {branches.length === 1 ? "branch" : "branches"}
+                {branches.length} {branches.length === 1 ? "listing" : "listings"}
               </span>
             </div>
 
@@ -175,7 +175,7 @@ export function HotelDashboardClient({
 
             <div className="mt-2.5 flex items-center justify-between gap-2">
               <span
-                className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-semibold capitalize ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
                   hotel.status === "approved"
                     ? "bg-emerald-50 text-emerald-700"
                     : hotel.status === "pending"
@@ -183,7 +183,20 @@ export function HotelDashboardClient({
                     : "bg-red-50 text-red-700"
                 }`}
               >
-                {hotel.status}
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    hotel.status === "approved"
+                      ? "bg-emerald-500"
+                      : hotel.status === "pending"
+                      ? "animate-pulse bg-brand-accent"
+                      : "bg-red-500"
+                  }`}
+                />
+                {hotel.status === "approved"
+                  ? "Live"
+                  : hotel.status === "pending"
+                  ? "In Review"
+                  : "Suspended"}
               </span>
               <button
                 type="button"
@@ -294,12 +307,37 @@ export function HotelDashboardClient({
             ))}
           </div>
 
-          {/* Pending Approval Notice (Stage 3 requirement) */}
-          {hotel.status === "pending" && (
-            <div className="mb-6 rounded-2xl border border-brand-accent/30 bg-day-bg px-5 py-4 text-xs text-day-text">
-              <strong className="font-bold">Waiting for approval:</strong> Your hotel is currently hidden from the public Stayside site until our team reviews and approves it. You can still set up your rooms, day-stay hours, and photos now.
+          {/* In Review / Live Status Banner */}
+          {hotel.status === "pending" ? (
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-accent/35 bg-day-bg px-5 py-4 text-xs text-day-text">
+              <div>
+                <span className="inline-flex items-center gap-1.5 font-extrabold uppercase tracking-wide">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-brand-accent" />
+                  Status: In Review
+                </span>
+                <p className="mt-1 opacity-90">
+                  Your property is currently hidden from guests while our Lagos
+                  team manually verifies your listing. Feel free to upload
+                  photos, add rooms/units, and adjust your 10am–4pm rates—once
+                  approved, your status switches to <strong>Live</strong>{" "}
+                  automatically.
+                </p>
+              </div>
             </div>
-          )}
+          ) : hotel.status === "approved" ? (
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-5 py-3 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
+              <span className="inline-flex items-center gap-2 font-bold">
+                <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                Live on Stayside — Guests can view and book this property now.
+              </span>
+              <Link
+                href={`/hotels/${hotel.slug}`}
+                className="font-bold underline underline-offset-2"
+              >
+                Open Public Page ↗
+              </Link>
+            </div>
+          ) : null}
 
           {/* Top Section Header */}
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3">

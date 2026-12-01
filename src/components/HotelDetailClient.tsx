@@ -21,6 +21,7 @@ import {
 } from "@/components/Icons";
 import {
   formatNaira,
+  formatPropertyType,
   formatTimeShort,
   type EligibleReviewBooking,
   type Hotel,
@@ -272,9 +273,11 @@ export function HotelDetailClient({
               </span>
             </button>
 
-            {/* Area + More info trigger */}
+            {/* Property Type + Area + More info trigger */}
             <div className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-brand-muted lg:justify-start">
-              <span>{hotel.area}, Lagos</span>
+              <span>
+                {formatPropertyType(hotel.property_type)} · {hotel.area}, Lagos
+              </span>
               <button
                 type="button"
                 onClick={() => setShowInfoModal(true)}

@@ -22,25 +22,25 @@ const plusJakarta = Plus_Jakarta_Sans({
 
 export const metadata: Metadata = {
   title: {
-    default: "Stayside — Hotels, On Your Terms.",
+    default: "Stayside — Stays, On Your Terms.",
     template: "%s | Stayside",
   },
   description:
-    "Hotels, On Your Terms. Book curated day-stay hotels (10am–4pm) across Ikoyi, Victoria Island, Ikeja, and Lekki in Lagos, Nigeria.",
+    "Stays, On Your Terms. Book curated day-stay hotels, shortlets, and serviced apartments (10am–4pm) across Ikoyi, Victoria Island, Ikeja, and Lekki in Lagos, Nigeria.",
   openGraph: {
-    title: "Stayside — Hotels, On Your Terms.",
+    title: "Stayside — Stays, On Your Terms.",
     description:
-      "Book verified Lagos day-stay hotels (10am–4pm) starting as low as ₦5,000. Pay with Paystack or confirm on WhatsApp.",
+      "Book verified Lagos hotels, shortlets & serviced apartments (10am–4pm) starting as low as ₦5,000. Pay with Paystack or confirm on WhatsApp.",
     siteName: "Stayside",
     locale: "en_NG",
     type: "website",
-    images: [{ url: "/images/hero-lagos.png", width: 1360, height: 768, alt: "Stayside Lagos Day-Stay Hotels" }],
+    images: [{ url: "/images/hero-lagos.png", width: 1360, height: 768, alt: "Stayside Lagos Day Stays" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Stayside — Hotels, On Your Terms.",
+    title: "Stayside — Stays, On Your Terms.",
     description:
-      "Book verified Lagos day-stay hotels (10am–4pm) starting as low as ₦5,000.",
+      "Book verified Lagos hotels, shortlets & serviced apartments (10am–4pm) starting as low as ₦5,000.",
     images: ["/images/hero-lagos.png"],
   },
 };

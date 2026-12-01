@@ -1,4 +1,5 @@
 export type UserRole = "guest" | "hotel_admin" | "super_admin";
+export type PropertyType = "hotel" | "shortlet" | "apartment";
 export type HotelStatus = "pending" | "approved" | "suspended";
 export type HotelPlan = "free" | "paid";
 export type BookingType = "night" | "day";
@@ -42,6 +43,7 @@ export interface Hotel {
   lng?: number | null;
   parent_hotel_id?: string | null;
   branch_label?: string | null;
+  property_type?: PropertyType;
   created_at: string;
 }
 
@@ -90,6 +92,12 @@ export interface EligibleReviewBooking {
   id: string;
   booking_type: BookingType;
   check_in_date: string;
+}
+
+export function formatPropertyType(type?: PropertyType | null): string {
+  if (type === "shortlet") return "Shortlet";
+  if (type === "apartment") return "Apartment";
+  return "Hotel";
 }
 
 export function formatNaira(amount: number): string {

@@ -32,10 +32,10 @@ export function Footer() {
                 Lagos Day Stays · 10am – 4pm
               </span>
               <h2 className="font-jakarta text-2xl font-extrabold tracking-tight text-white drop-shadow-xs sm:text-3xl">
-                Your Lagos hotel room is waiting.
+                Your Lagos stay is waiting.
               </h2>
               <p className="text-xs leading-relaxed text-white/85 sm:text-sm">
-                Hotels, On Your Terms. Browse verified Ikoyi, Victoria Island, and Lekki stays—book in seconds with no account required.
+                Stays, On Your Terms. Browse verified Ikoyi, Victoria Island, Ikeja, and Lekki hotels, shortlets &amp; apartments—book in seconds with no account required.
               </p>
             </div>
 
@@ -47,10 +47,10 @@ export function Footer() {
                 Browse Listings →
               </Link>
               <Link
-                href="/login"
+                href="/partner"
                 className="rounded-full bg-white/15 px-5 py-3.5 text-xs font-semibold text-white backdrop-blur-xs transition hover:bg-white/25"
               >
-                Partner Portal
+                List Your Property
               </Link>
             </div>
           </div>
@@ -65,7 +65,7 @@ export function Footer() {
                 Stayside
               </div>
               <div className="mt-1 text-[11px] text-white/60">
-                Hotels, On Your Terms.
+                Stays, On Your Terms.
               </div>
             </div>
           </Link>

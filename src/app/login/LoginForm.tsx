@@ -153,7 +153,7 @@ export function LoginForm({
           />
           Remember me
         </label>
-        <span className="font-medium text-brand-primary">Hotels, On Your Terms.</span>
+        <span className="font-medium text-brand-primary">Stays, On Your Terms.</span>
       </div>
 
       <button
