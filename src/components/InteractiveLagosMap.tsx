@@ -24,13 +24,13 @@ const LAGOS_LANDMARKS: { name: string; lat: number; lng: number; kind: "area" | 
   { name: "Victoria Island", lat: 6.4281, lng: 3.4219, kind: "area" },
   { name: "Lekki Phase 1", lat: 6.4495, lng: 3.4765, kind: "area" },
   { name: "Ikeja GRA", lat: 6.5833, lng: 3.3562, kind: "area" },
-  { name: "Yaba", lat: 6.5095, lng: 3.3711, kind: "area" },
-  { name: "Surulere", lat: 6.4969, lng: 3.3566, kind: "area" },
-  { name: "Eko Atlantic", lat: 6.4125, lng: 3.409, kind: "landmark" },
+  { name: "Yaba", lat: 6.5125, lng: 3.3685, kind: "area" },
+  { name: "Surulere", lat: 6.4955, lng: 3.3505, kind: "area" },
+  { name: "Eko Atlantic", lat: 6.4105, lng: 3.409, kind: "landmark" },
   { name: "MMIA Airport", lat: 6.5774, lng: 3.3212, kind: "landmark" },
   { name: "Lekki-Ikoyi Bridge", lat: 6.4512, lng: 3.4535, kind: "landmark" },
-  { name: "Third Mainland Bridge", lat: 6.5025, lng: 3.3975, kind: "landmark" },
-  { name: "National Theatre", lat: 6.4769, lng: 3.3687, kind: "landmark" },
+  { name: "Third Mainland Bridge", lat: 6.4985, lng: 3.4065, kind: "landmark" },
+  { name: "National Theatre", lat: 6.4735, lng: 3.3675, kind: "landmark" },
   { name: "Lagos Lagoon", lat: 6.492, lng: 3.448, kind: "water" },
 ];
 
@@ -90,6 +90,11 @@ export function InteractiveLagosMap({
     L.control.zoom({ position: "topright" }).addTo(map);
     map.attributionControl?.setPrefix(false);
 
+    // Dedicated low-z pane (350) so landmark labels sit strictly BELOW both the traced route (400) and price pins (600)
+    const landmarksPane = map.createPane("landmarksPane");
+    landmarksPane.style.zIndex = "350";
+    landmarksPane.style.pointerEvents = "none";
+
     const landmarksGroup = L.layerGroup().addTo(map);
     for (const lm of LAGOS_LANDMARKS) {
       const icon = L.divIcon({
@@ -100,9 +105,9 @@ export function InteractiveLagosMap({
       });
       L.marker([lm.lat, lm.lng], {
         icon,
+        pane: "landmarksPane",
         interactive: false,
         keyboard: false,
-        zIndexOffset: -200,
       }).addTo(landmarksGroup);
     }
 
