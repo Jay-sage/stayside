@@ -4,10 +4,17 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   createPartnerHotelAccountAction,
+  toggleHotelVerificationAction,
   updateHotelPlanAndCommissionAction,
   updateHotelStatusAction,
 } from "@/app/actions/super-admin";
-import type { Hotel, HotelPlan, HotelStatus } from "@/types/database";
+import { VerifiedBadgeIcon } from "@/components/Icons";
+import {
+  formatPropertyType,
+  type Hotel,
+  type HotelPlan,
+  type HotelStatus,
+} from "@/types/database";
 
 export function AdminHotelsTab({ hotels }: { hotels: Hotel[] }) {
   const router = useRouter();
@@ -45,8 +52,26 @@ export function AdminHotelsTab({ hotels }: { hotels: Hotel[] }) {
     setBusyId(null);
     setFeedback(
       res.ok
-        ? { ok: true, text: `Hotel status updated to ${nextStatus}.` }
+        ? { ok: true, text: `Partner status updated to ${nextStatus}.` }
         : { ok: false, text: res.error ?? "Failed to update status." }
+    );
+    router.refresh();
+  }
+
+  async function handleToggleVerified(hotelId: string, nextVerified: boolean) {
+    setFeedback(null);
+    setBusyId(hotelId);
+    const res = await toggleHotelVerificationAction(hotelId, nextVerified);
+    setBusyId(null);
+    setFeedback(
+      res.ok
+        ? {
+            ok: true,
+            text: nextVerified
+              ? "Partner marked StaySide Verified (Physically Inspected)!"
+              : "StaySide Verified badge removed.",
+          }
+        : { ok: false, text: res.error ?? "Failed to update verification." }
     );
     router.refresh();
   }
@@ -223,8 +248,8 @@ export function AdminHotelsTab({ hotels }: { hotels: Hotel[] }) {
           <table className="w-full text-left text-xs">
             <thead className="border-b border-brand-border bg-brand-bg/60 text-brand-muted">
               <tr>
-                <th className="px-4 py-3 font-semibold">Hotel</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
+                <th className="px-4 py-3 font-semibold">Partner &amp; Type</th>
+                <th className="px-4 py-3 font-semibold">Status &amp; Verification</th>
                 <th className="px-4 py-3 font-semibold">Plan &amp; Commission %</th>
                 <th className="px-4 py-3 text-right font-semibold">Moderation</th>
               </tr>
@@ -233,23 +258,40 @@ export function AdminHotelsTab({ hotels }: { hotels: Hotel[] }) {
               {filtered.map((h) => (
                 <tr key={h.id} className="hover:bg-brand-bg/30">
                   <td className="px-4 py-3.5">
-                    <div className="font-bold text-brand-ink">{h.name}</div>
+                    <div className="flex items-center gap-1.5 font-bold text-brand-ink">
+                      <span>{h.name}</span>
+                      <span className="rounded-full bg-brand-bg px-2 py-0.5 text-[9px] font-bold uppercase text-brand-muted">
+                        {formatPropertyType(h.property_type)}
+                      </span>
+                    </div>
                     <div className="text-[11px] text-brand-muted">
                       {h.area} · /{h.slug}
                     </div>
                   </td>
                   <td className="px-4 py-3.5">
-                    <span
-                      className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
-                        h.status === "approved"
-                          ? "bg-emerald-50 text-emerald-700"
-                          : h.status === "pending"
-                          ? "bg-day-bg text-day-text"
-                          : "bg-red-50 text-red-700"
-                      }`}
-                    >
-                      {h.status}
-                    </span>
+                    <div className="flex flex-col items-start gap-1">
+                      <span
+                        className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
+                          h.status === "approved"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : h.status === "pending"
+                            ? "bg-day-bg text-day-text"
+                            : "bg-red-50 text-red-700"
+                        }`}
+                      >
+                        {h.status}
+                      </span>
+                      {h.is_verified ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#FF7138]">
+                          <VerifiedBadgeIcon className="h-3.5 w-3.5" />
+                          Verified
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-semibold text-brand-muted">
+                          Unverified
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="px-4 py-3.5">
                     <div className="flex flex-wrap items-center gap-2">
@@ -296,7 +338,19 @@ export function AdminHotelsTab({ hotels }: { hotels: Hotel[] }) {
                     </div>
                   </td>
                   <td className="px-4 py-3.5 text-right">
-                    <div className="flex justify-end gap-1.5">
+                    <div className="flex flex-wrap justify-end gap-1.5">
+                      <button
+                        type="button"
+                        disabled={busyId === h.id}
+                        onClick={() => handleToggleVerified(h.id, !h.is_verified)}
+                        className={`cursor-pointer rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                          h.is_verified
+                            ? "border border-[#FF7138]/30 bg-day-bg text-[#FF7138] hover:bg-[#FF7138] hover:text-white"
+                            : "bg-[#FF7138] text-white hover:opacity-90"
+                        }`}
+                      >
+                        {h.is_verified ? "Revoke Verified" : "Verify Partner"}
+                      </button>
                       {h.status !== "approved" && (
                         <button
                           type="button"

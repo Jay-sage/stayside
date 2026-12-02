@@ -1,6 +1,10 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SuperAdminClient } from "@/components/super-admin/SuperAdminClient";
+import type {
+  AdminDisputeRow,
+  AdminFlagRow,
+} from "@/components/super-admin/AdminApplicationsAndTrustTabs";
 import type { SuperAdminBookingRow } from "@/components/super-admin/AdminBookingsTab";
 import type { SuperAdminReviewRow } from "@/components/super-admin/AdminReviewsTab";
 import type {
@@ -35,8 +39,10 @@ export default async function SuperAdminPage() {
     { data: rawRefunds },
     { data: sites },
     { data: rawReviews },
+    { data: rawFlags },
+    { data: rawDisputes },
   ] = await Promise.all([
-    supabase.from("hotels").select("*").order("created_at", { ascending: true }),
+    supabase.from("hotels").select("*").order("created_at", { ascending: false }),
     supabase
       .from("bookings")
       .select(
@@ -61,6 +67,16 @@ export default async function SuperAdminPage() {
       .from("hotel_reviews")
       .select("id, hotel_id, guest_name, rating, comment, stay_type, status, created_at, hotels(name)")
       .order("created_at", { ascending: false }),
+    supabase
+      .from("circumvention_flags")
+      .select("id, user_id, original_message, matched_rules, strike_number, created_at, hotels(name)")
+      .order("created_at", { ascending: false })
+      .limit(50),
+    supabase
+      .from("escrow_ledger")
+      .select("id, booking_id, caution_deposit_ngn, deposit_status, dispute_notes, updated_at, hotels(name)")
+      .eq("deposit_status", "DISPUTED")
+      .order("updated_at", { ascending: false }),
   ]);
 
   const bookings: SuperAdminBookingRow[] = (rawBookings ?? []).map((b) => {
@@ -118,6 +134,32 @@ export default async function SuperAdminPage() {
     };
   });
 
+  const flags: AdminFlagRow[] = (rawFlags ?? []).map((f) => {
+    const h = Array.isArray(f.hotels) ? f.hotels[0] : f.hotels;
+    return {
+      id: f.id,
+      user_id: f.user_id,
+      hotel_name: h?.name ?? "Property",
+      original_message: f.original_message,
+      matched_rules: (f.matched_rules ?? []) as string[],
+      strike_number: f.strike_number,
+      created_at: f.created_at,
+    };
+  });
+
+  const disputes: AdminDisputeRow[] = (rawDisputes ?? []).map((d) => {
+    const h = Array.isArray(d.hotels) ? d.hotels[0] : d.hotels;
+    return {
+      id: d.id,
+      booking_id: d.booking_id,
+      hotel_name: h?.name ?? "Property",
+      caution_deposit_ngn: d.caution_deposit_ngn,
+      deposit_status: d.deposit_status,
+      dispute_notes: d.dispute_notes,
+      updated_at: d.updated_at,
+    };
+  });
+
   const now = new Date();
   const lagos = new Date(now.getTime() + 60 * 60 * 1000);
   const currentMonth = lagos.toISOString().slice(0, 7);
@@ -131,6 +173,8 @@ export default async function SuperAdminPage() {
       refunds={refunds}
       sites={(sites ?? []) as HotelSiteRow[]}
       reviews={reviews}
+      flags={flags}
+      disputes={disputes}
       currentMonth={currentMonth}
       rootDomain={rootDomain}
     />

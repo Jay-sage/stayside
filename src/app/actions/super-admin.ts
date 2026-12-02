@@ -49,6 +49,90 @@ export async function updateHotelStatusAction(
   return { ok: true };
 }
 
+export async function toggleHotelVerificationAction(
+  hotelId: string,
+  verified: boolean
+): Promise<{ ok: boolean; error?: string }> {
+  const auth = await requireSuperAdmin();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  const { data: updated, error } = await auth.supabase
+    .from("hotels")
+    .update({
+      is_verified: verified,
+      verification_date: verified ? new Date().toISOString() : null,
+    })
+    .eq("id", hotelId)
+    .select("slug")
+    .single();
+
+  if (error) return { ok: false, error: error.message };
+  revalidateAll();
+  if (updated?.slug) revalidatePath(`/hotels/${updated.slug}`);
+  return { ok: true };
+}
+
+export async function approveAndVerifyPartnerAction(
+  hotelId: string,
+  markVerified: boolean
+): Promise<{ ok: boolean; error?: string }> {
+  const auth = await requireSuperAdmin();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  const { data: updated, error } = await auth.supabase
+    .from("hotels")
+    .update({
+      status: "approved",
+      is_verified: markVerified,
+      verification_date: markVerified ? new Date().toISOString() : null,
+    })
+    .eq("id", hotelId)
+    .select("slug")
+    .single();
+
+  if (error) return { ok: false, error: error.message };
+  revalidateAll();
+  if (updated?.slug) revalidatePath(`/hotels/${updated.slug}`);
+  return { ok: true };
+}
+
+export async function unmuteUserChatAction(
+  userId: string
+): Promise<{ ok: boolean; error?: string }> {
+  const auth = await requireSuperAdmin();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  const { error } = await auth.supabase
+    .from("profiles")
+    .update({ chat_muted: false, circumvention_strikes: 0 })
+    .eq("id", userId);
+
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/admin");
+  return { ok: true };
+}
+
+export async function resolveDepositDisputeAction(
+  ledgerId: string,
+  decision: "RELEASED" | "FORFEITED"
+): Promise<{ ok: boolean; error?: string }> {
+  const auth = await requireSuperAdmin();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  const { error } = await auth.supabase
+    .from("escrow_ledger")
+    .update({
+      deposit_status: decision,
+      escrow_status: "RELEASED",
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", ledgerId);
+
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/admin");
+  return { ok: true };
+}
+
 export async function updateHotelPlanAndCommissionAction(
   hotelId: string,
   plan: HotelPlan,

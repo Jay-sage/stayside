@@ -3,6 +3,12 @@
 import { useMemo, useState } from "react";
 import { AdminHotelsTab } from "@/components/super-admin/AdminHotelsTab";
 import {
+  AdminApplicationsTab,
+  AdminTrustTab,
+  type AdminDisputeRow,
+  type AdminFlagRow,
+} from "@/components/super-admin/AdminApplicationsAndTrustTabs";
+import {
   AdminBookingsTab,
   type SuperAdminBookingRow,
 } from "@/components/super-admin/AdminBookingsTab";
@@ -24,24 +30,29 @@ import {
   HomeIcon,
   StarFilledIcon,
   SunIcon,
+  VerifiedBadgeIcon,
 } from "@/components/Icons";
 import { formatNaira, type Hotel } from "@/types/database";
 
 type AdminTab =
   | "overview"
+  | "applications"
   | "hotels"
   | "bookings"
   | "reviews"
+  | "trust"
   | "finance"
   | "sites";
 
 const NAV_ITEMS: { id: AdminTab; label: string; icon: typeof HomeIcon }[] = [
   { id: "overview", label: "Overview", icon: HomeIcon },
-  { id: "hotels", label: "Hotels & Plans", icon: BuildingIcon },
+  { id: "applications", label: "Applications", icon: VerifiedBadgeIcon },
+  { id: "hotels", label: "Partners & Verify", icon: BuildingIcon },
   { id: "bookings", label: "All Bookings", icon: CalendarIcon },
   { id: "reviews", label: "Reviews", icon: StarFilledIcon },
+  { id: "trust", label: "Trust & Disputes", icon: CheckCircleIcon },
   { id: "finance", label: "Commissions", icon: CheckCircleIcon },
-  { id: "sites", label: "Hotel Sites", icon: SunIcon },
+  { id: "sites", label: "Partner Sites", icon: SunIcon },
 ];
 
 export function SuperAdminClient({
@@ -51,6 +62,8 @@ export function SuperAdminClient({
   refunds,
   sites,
   reviews,
+  flags = [],
+  disputes = [],
   currentMonth,
   rootDomain,
 }: {
@@ -60,6 +73,8 @@ export function SuperAdminClient({
   refunds: RefundPaymentRow[];
   sites: HotelSiteRow[];
   reviews: SuperAdminReviewRow[];
+  flags?: AdminFlagRow[];
+  disputes?: AdminDisputeRow[];
   currentMonth: string;
   rootDomain: string;
 }) {
@@ -143,9 +158,14 @@ export function SuperAdminClient({
                     <Icon className="h-4 w-4" />
                     {item.label}
                   </span>
-                  {item.id === "hotels" && stats.pendingHotels > 0 && (
+                  {item.id === "applications" && stats.pendingHotels > 0 && (
                     <span className="rounded-full bg-brand-accent px-2 py-0.5 text-[10px] font-bold text-white">
                       {stats.pendingHotels}
+                    </span>
+                  )}
+                  {item.id === "trust" && disputes.length > 0 && (
+                    <span className="rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                      {disputes.length}
                     </span>
                   )}
                   {item.id === "reviews" && pendingReviewsCount > 0 && (
@@ -293,11 +313,13 @@ export function SuperAdminClient({
             </div>
           )}
 
+          {tab === "applications" && <AdminApplicationsTab hotels={hotels} />}
           {tab === "hotels" && <AdminHotelsTab hotels={hotels} />}
           {tab === "bookings" && (
             <AdminBookingsTab hotels={hotels} bookings={bookings} />
           )}
           {tab === "reviews" && <AdminReviewsTab initialReviews={reviews} />}
+          {tab === "trust" && <AdminTrustTab flags={flags} disputes={disputes} />}
           {tab === "finance" && (
             <AdminFinanceTab
               hotels={hotels}
