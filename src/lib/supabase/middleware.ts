@@ -55,14 +55,22 @@ function extractSubdomain(hostHeader: string | null): string | null {
 
 const RESERVED_SUBDOMAINS = new Set(["admin", "partners"]);
 
+function isDedicatedVercelAdminHost(hostHeader: string | null): boolean {
+  if (!hostHeader) return false;
+  const host = hostHeader.toLowerCase().split(":")[0];
+  return host === "admin-stayside.vercel.app" || (host.startsWith("admin-") && host.endsWith(".vercel.app"));
+}
+
 export async function updateSession(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const hostHeader = request.headers.get("host");
+  const hostOnly = (hostHeader || "").toLowerCase().split(":")[0];
   const subdomain = extractSubdomain(hostHeader);
   const rootDomain = getRootDomain();
   const isCustomProd = isCustomProductionDomain(hostHeader);
+  const isVercelAdminHost = isDedicatedVercelAdminHost(hostHeader);
 
-  const isAdminSubdomain = subdomain === "admin";
+  const isAdminSubdomain = subdomain === "admin" || isVercelAdminHost;
   const isPartnerSubdomain = subdomain === "partners";
 
   // 1. Hotel one-pager wildcard subdomains (<slug>.<ROOT_DOMAIN> -> /sites/<slug>)
@@ -78,16 +86,23 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.rewrite(rewriteUrl);
   }
 
-  // 2. On custom production domain (e.g. stayside.ng), force /admin onto admin.stayside.ng
+  // 2. Force /admin onto admin.<rootDomain> (custom domain) or admin-stayside.vercel.app (Vercel)
   if (
-    isCustomProd &&
     !isAdminSubdomain &&
     (pathname === "/admin" || pathname.startsWith("/admin/"))
   ) {
-    const target = new URL(request.url);
-    target.hostname = `admin.${rootDomain}`;
-    target.pathname = pathname === "/admin" ? "/" : pathname;
-    return NextResponse.redirect(target);
+    if (isCustomProd) {
+      const target = new URL(request.url);
+      target.hostname = `admin.${rootDomain}`;
+      target.pathname = pathname === "/admin" ? "/" : pathname;
+      return NextResponse.redirect(target);
+    }
+    if (hostOnly === "stayside-mu.vercel.app") {
+      const target = new URL(request.url);
+      target.hostname = "admin-stayside.vercel.app";
+      target.pathname = pathname === "/admin" ? "/" : pathname;
+      return NextResponse.redirect(target);
+    }
   }
 
   // Determine effective route when visiting admin.<domain> or partners.<domain>
@@ -178,6 +193,9 @@ export async function updateSession(request: NextRequest) {
       if (isAdminSubdomain && isCustomProd) {
         return NextResponse.redirect(new URL(`https://${rootDomain}/`));
       }
+      if (isVercelAdminHost) {
+        return NextResponse.redirect(new URL("https://stayside-mu.vercel.app/"));
+      }
       const redirectUrl = request.nextUrl.clone();
       redirectUrl.pathname = role === "hotel_admin" ? "/hotel" : "/";
       return NextResponse.redirect(redirectUrl);
@@ -186,6 +204,9 @@ export async function updateSession(request: NextRequest) {
     if (isPartnerRoute && role === "super_admin") {
       if (isCustomProd) {
         return NextResponse.redirect(new URL(`https://admin.${rootDomain}/`));
+      }
+      if (hostOnly === "stayside-mu.vercel.app") {
+        return NextResponse.redirect(new URL("https://admin-stayside.vercel.app/"));
       }
       const redirectUrl = request.nextUrl.clone();
       redirectUrl.pathname = "/admin";

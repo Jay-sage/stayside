@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { X } from "lucide-react";
 import { PinIcon, SunIcon } from "@/components/Icons";
 import {
   OPEN_LOCATION_PICKER_EVENT,
@@ -21,6 +23,7 @@ const STAY_OPTIONS: { id: PreferredStayType; label: string }[] = [
 ];
 
 export function OnboardingModal() {
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [selectedArea, setSelectedArea] = useState<string>("All");
   const [stayType, setStayType] = useState<PreferredStayType>("all");
@@ -29,13 +32,24 @@ export function OnboardingModal() {
 
   useEffect(() => {
     try {
+      const host = window.location.hostname.toLowerCase();
+      const isInternalOrAdmin =
+        host.startsWith("admin-") ||
+        host.startsWith("admin.") ||
+        pathname.startsWith("/admin") ||
+        pathname.startsWith("/host") ||
+        pathname.startsWith("/hotel") ||
+        pathname.startsWith("/messages") ||
+        pathname.startsWith("/login") ||
+        pathname.startsWith("/signup");
+
       const existing = readUserLocation();
       if (existing) {
         setSelectedArea(existing.area);
         setStayType(existing.stayType);
       }
       const seen = window.localStorage.getItem(ONBOARD_KEY);
-      if (!seen) setOpen(true);
+      if (!seen && !isInternalOrAdmin) setOpen(true);
     } catch {
       // ignore
     }
@@ -50,10 +64,20 @@ export function OnboardingModal() {
       setOpen(true);
     };
 
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        markSeen();
+        setOpen(false);
+      }
+    };
+
     window.addEventListener(OPEN_LOCATION_PICKER_EVENT, onOpenPicker);
-    return () =>
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
       window.removeEventListener(OPEN_LOCATION_PICKER_EVENT, onOpenPicker);
-  }, []);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [pathname]);
 
   function markSeen() {
     try {
@@ -113,9 +137,22 @@ export function OnboardingModal() {
       role="dialog"
       aria-modal="true"
       aria-labelledby="onboarding-location-title"
+      onClick={handleSkip}
       className="fixed inset-0 z-50 flex items-center justify-center bg-brand-ink/55 p-4 backdrop-blur-xs"
     >
-      <div className="dark-card-surface w-full max-w-md overflow-hidden rounded-[28px] bg-white p-6 shadow-2xl sm:p-7">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="dark-card-surface relative w-full max-w-md overflow-hidden rounded-[28px] bg-white p-6 shadow-2xl sm:p-7"
+      >
+        <button
+          type="button"
+          aria-label="Close location picker"
+          onClick={handleSkip}
+          className="absolute top-4 right-4 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-brand-bg text-brand-muted transition hover:bg-brand-border/60 hover:text-brand-ink"
+        >
+          <X className="h-4 w-4" />
+        </button>
+
         {/* Top Badge & Headline */}
         <div className="text-center">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-day-bg px-3 py-1 text-[11px] font-bold text-day-text">
