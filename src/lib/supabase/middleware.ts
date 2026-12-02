@@ -53,7 +53,7 @@ function extractSubdomain(hostHeader: string | null): string | null {
   return null;
 }
 
-const RESERVED_SUBDOMAINS = new Set(["admin", "partners", "host"]);
+const RESERVED_SUBDOMAINS = new Set(["admin", "partners"]);
 
 export async function updateSession(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
@@ -63,7 +63,7 @@ export async function updateSession(request: NextRequest) {
   const isCustomProd = isCustomProductionDomain(hostHeader);
 
   const isAdminSubdomain = subdomain === "admin";
-  const isPartnerSubdomain = subdomain === "partners" || subdomain === "host";
+  const isPartnerSubdomain = subdomain === "partners";
 
   // 1. Hotel one-pager wildcard subdomains (<slug>.<ROOT_DOMAIN> -> /sites/<slug>)
   if (
@@ -106,9 +106,7 @@ export async function updateSession(request: NextRequest) {
         !pathname.startsWith("/hotel") &&
         !pathname.startsWith("/host") &&
         !pathname.startsWith("/messages")
-      ? subdomain === "host"
-        ? `/host${pathname === "/" ? "" : pathname}`
-        : `/hotel${pathname === "/" ? "" : pathname}`
+      ? `/hotel${pathname === "/" ? "" : pathname}`
       : pathname;
 
   let supabaseResponse =
