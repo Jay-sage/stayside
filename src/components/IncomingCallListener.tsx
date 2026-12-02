@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { VoipCallWidget } from "@/components/VoipCallWidget";
 import { PhoneIcon, PhoneOffIcon, VerifiedBadgeIcon } from "@/components/Icons";
@@ -45,6 +45,8 @@ export function IncomingCallListener() {
   const [userId, setUserId] = useState<string | null>(null);
   const [incoming, setIncoming] = useState<IncomingRingPayload | null>(null);
   const [acceptedCall, setAcceptedCall] = useState<IncomingRingPayload | null>(null);
+  const handledCallIdsRef = useRef<Set<string>>(new Set());
+  const userChannelRef = useRef<ReturnType<ReturnType<typeof createClient>["channel"]> | null>(null);
 
   useEffect(() => {
     const supabase = createClient();
@@ -59,6 +61,24 @@ export function IncomingCallListener() {
     };
   }, []);
 
+  // Instant cross-tab sync via BroadcastChannel so picking up/declining in one tab stops ringing in ALL other tabs immediately
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof BroadcastChannel === "undefined") {
+      return;
+    }
+    const bc = new BroadcastChannel("stayside-call-sync");
+    bc.onmessage = (event: MessageEvent<{ type?: string; callId?: string }>) => {
+      const { type, callId } = event.data ?? {};
+      if (type === "call_handled" && callId) {
+        handledCallIdsRef.current.add(callId);
+        setIncoming((prev) => (prev?.callId === callId ? null : prev));
+      }
+    };
+    return () => {
+      bc.close();
+    };
+  }, []);
+
   useEffect(() => {
     if (!userId) return;
     const supabase = createClient();
@@ -67,18 +87,31 @@ export function IncomingCallListener() {
       .on("broadcast", { event: "call_ring" }, ({ payload }) => {
         const ring = payload as IncomingRingPayload;
         if (!ring?.callId) return;
+        // Ignore repeated rings for a call already answered/declined in this or another tab
+        if (handledCallIdsRef.current.has(ring.callId)) return;
         playIncomingChime();
         setIncoming((prev) => (prev?.callId === ring.callId ? prev : ring));
       })
       .on("broadcast", { event: "call_cancelled" }, ({ payload }) => {
         const cancelledId = (payload as { callId?: string })?.callId;
+        if (cancelledId) handledCallIdsRef.current.add(cancelledId);
         setIncoming((prev) =>
           prev && (!cancelledId || prev.callId === cancelledId) ? null : prev
         );
       })
+      .on("broadcast", { event: "call_handled" }, ({ payload }) => {
+        const handledId = (payload as { callId?: string })?.callId;
+        if (handledId) handledCallIdsRef.current.add(handledId);
+        setIncoming((prev) =>
+          prev && (!handledId || prev.callId === handledId) ? null : prev
+        );
+      })
       .subscribe();
 
+    userChannelRef.current = channel;
+
     return () => {
+      userChannelRef.current = null;
       supabase.removeChannel(channel);
     };
   }, [userId]);
@@ -86,6 +119,23 @@ export function IncomingCallListener() {
   function respondToCall(accept: boolean) {
     if (!incoming) return;
     const target = incoming;
+    handledCallIdsRef.current.add(target.callId);
+
+    // 1. Immediately silence all other browser tabs in the same browser
+    if (typeof window !== "undefined" && typeof BroadcastChannel !== "undefined") {
+      const bc = new BroadcastChannel("stayside-call-sync");
+      bc.postMessage({ type: "call_handled", callId: target.callId });
+      bc.close();
+    }
+
+    // 2. Also notify any other devices signed into this account via Supabase Realtime
+    userChannelRef.current?.send({
+      type: "broadcast",
+      event: "call_handled",
+      payload: { callId: target.callId },
+    });
+
+    // 3. Signal caller (Accepted or Declined)
     const supabase = createClient();
     const signalChannel = supabase.channel(`stayside-call-signal-${target.callId}`);
     signalChannel.subscribe((status) => {

@@ -77,6 +77,8 @@ export function VoipCallWidget({
   const audioContainerRef = useRef<HTMLDivElement>(null);
   const signalChannelRef = useRef<ReturnType<ReturnType<typeof createClient>["channel"]> | null>(null);
   const ringChannelRef = useRef<ReturnType<ReturnType<typeof createClient>["channel"]> | null>(null);
+  const loggedEventsRef = useRef<Set<string>>(new Set());
+  const elapsedRef = useRef<number>(0);
 
   const [status, setStatus] = useState<
     "ringing" | "connecting" | "connected" | "declined" | "no_answer" | "error" | "ended"
@@ -85,6 +87,20 @@ export function VoipCallWidget({
   const [muted, setMuted] = useState(false);
   const [speakerOn, setSpeakerOn] = useState(true);
   const [elapsed, setElapsed] = useState(0);
+
+  function logCallEvent(
+    eventType: "answered" | "ended" | "declined" | "missed",
+    durationSeconds = 0
+  ) {
+    if (mode !== "outgoing" || !conversationId) return;
+    if (loggedEventsRef.current.has(eventType)) return;
+    loggedEventsRef.current.add(eventType);
+    fetch("/api/messages/call-log", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ conversationId, eventType, durationSeconds }),
+    }).catch(() => {});
+  }
 
   // Connect to LiveKit room ONLY when status transitions to "connecting"
   useEffect(() => {
@@ -150,12 +166,17 @@ export function VoipCallWidget({
     const signalChannel = supabase
       .channel(`stayside-call-signal-${callId}`)
       .on("broadcast", { event: "call_accepted" }, () => {
+        logCallEvent("answered");
         setStatus((prev) => (prev === "ringing" ? "connecting" : prev));
       })
       .on("broadcast", { event: "call_declined" }, () => {
+        logCallEvent("declined");
         setStatus("declined");
       })
       .on("broadcast", { event: "call_ended" }, () => {
+        if (loggedEventsRef.current.has("answered")) {
+          logCallEvent("ended", elapsedRef.current);
+        }
         roomRef.current?.disconnect();
         setStatus("ended");
       })
@@ -197,6 +218,7 @@ export function VoipCallWidget({
       noAnswerTimer = setTimeout(() => {
         setStatus((prev) => {
           if (prev === "ringing") {
+            logCallEvent("missed");
             ringChannel?.send({
               type: "broadcast",
               event: "call_cancelled",
@@ -231,7 +253,12 @@ export function VoipCallWidget({
   // Stop ringing interval once accepted/ended
   useEffect(() => {
     if (status !== "connected") return;
-    const id = window.setInterval(() => setElapsed((s) => s + 1), 1000);
+    const id = window.setInterval(() => {
+      setElapsed((s) => {
+        elapsedRef.current = s + 1;
+        return s + 1;
+      });
+    }, 1000);
     return () => window.clearInterval(id);
   }, [status]);
 
@@ -256,12 +283,16 @@ export function VoipCallWidget({
 
   function endCall() {
     if (status === "ringing") {
+      logCallEvent("missed");
       ringChannelRef.current?.send({
         type: "broadcast",
         event: "call_cancelled",
         payload: { callId },
       });
     } else {
+      if (status === "connected" || loggedEventsRef.current.has("answered")) {
+        logCallEvent("ended", elapsedRef.current);
+      }
       signalChannelRef.current?.send({
         type: "broadcast",
         event: "call_ended",

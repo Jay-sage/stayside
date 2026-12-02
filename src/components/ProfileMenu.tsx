@@ -90,9 +90,7 @@ export function ProfileMenu({
               </p>
               <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold capitalize text-brand-primary">
                 {role === "hotel_admin"
-                  ? partnerPortalHref === "/host"
-                    ? "Shortlet Host"
-                    : "Hotel Partner"
+                  ? "Partner"
                   : role === "super_admin"
                   ? "Super Admin"
                   : "Guest"}

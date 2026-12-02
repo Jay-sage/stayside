@@ -8,6 +8,7 @@ import {
   CheckCircleIcon,
   MessageIcon,
   PhoneIcon,
+  PhoneOffIcon,
   PinIcon,
   VerifiedBadgeIcon,
 } from "@/components/Icons";
@@ -552,6 +553,43 @@ export function MessagesInboxClient({
                   </p>
                 ) : (
                   messages.map((m) => {
+                    const isCallEvent = m.body.startsWith("[CALL_EVENT:");
+                    if (isCallEvent) {
+                      const isDeclinedOrMissed =
+                        m.body.startsWith("[CALL_EVENT:DECLINED]") ||
+                        m.body.startsWith("[CALL_EVENT:MISSED]");
+                      const cleanLabel = m.body.replace(
+                        /^\[CALL_EVENT:[A-Z]+\]\s*/,
+                        ""
+                      );
+                      const timeLabel = new Date(m.created_at).toLocaleTimeString(
+                        "en-NG",
+                        { hour: "2-digit", minute: "2-digit" }
+                      );
+
+                      return (
+                        <div key={m.id} className="flex justify-center py-1">
+                          <div
+                            className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-extrabold shadow-xs ${
+                              isDeclinedOrMissed
+                                ? "border-red-200 bg-red-50 text-red-700"
+                                : "border-emerald-200 bg-emerald-50 text-emerald-800"
+                            }`}
+                          >
+                            {isDeclinedOrMissed ? (
+                              <PhoneOffIcon className="h-3.5 w-3.5 shrink-0" />
+                            ) : (
+                              <PhoneIcon className="h-3.5 w-3.5 shrink-0" />
+                            )}
+                            <span>{cleanLabel}</span>
+                            <span className="text-[10px] font-semibold opacity-70">
+                              · {timeLabel}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    }
+
                     const isMine = m.sender_id === currentUserId;
                     return (
                       <div

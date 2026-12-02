@@ -13,6 +13,8 @@ import {
 } from "@/components/hotel-admin/BookingsInboxTab";
 import { HostPresenceControl } from "@/components/hotel-admin/HostPresenceControl";
 import { PartnerCalendarTab } from "@/components/hotel-admin/PartnerCalendarTab";
+import { PartnerTeamTab } from "@/components/hotel-admin/PartnerTeamTab";
+import type { PartnerMemberRow } from "@/app/actions/partner-team";
 import { RoomsManagerTab } from "@/components/hotel-admin/RoomsManagerTab";
 import {
   BlackoutDatesTab,
@@ -44,6 +46,7 @@ type TabId =
   | "rooms"
   | "hours"
   | "blackouts"
+  | "team"
   | "profile";
 
 const NAV_ITEMS: { id: TabId; label: string; icon: typeof HomeIcon }[] = [
@@ -53,6 +56,7 @@ const NAV_ITEMS: { id: TabId; label: string; icon: typeof HomeIcon }[] = [
   { id: "rooms", label: "Rooms & Units", icon: BuildingIcon },
   { id: "hours", label: "Day-Stay Hours", icon: SunIcon },
   { id: "blackouts", label: "Blackout Dates", icon: ClockIcon },
+  { id: "team", label: "Team / Hosts", icon: UserIcon },
   { id: "profile", label: "Property Profile", icon: UserIcon },
 ];
 
@@ -66,6 +70,7 @@ export function HotelDashboardClient({
   bookings,
   blackouts,
   priceOverrides = [],
+  teamMembers = [],
   site,
   rootDomain,
   todayIso,
@@ -79,6 +84,7 @@ export function HotelDashboardClient({
   bookings: HotelAdminBooking[];
   blackouts: BlackoutDateRow[];
   priceOverrides?: DatePriceOverride[];
+  teamMembers?: PartnerMemberRow[];
   site: {
     subdomain: string;
     published: boolean;
@@ -682,6 +688,13 @@ export function HotelDashboardClient({
           {activeTab === "hours" && <DayStaySettingsTab hotel={hotel} />}
           {activeTab === "blackouts" && (
             <BlackoutDatesTab hotelId={hotel.id} rooms={rooms} blackouts={blackouts} />
+          )}
+          {activeTab === "team" && (
+            <PartnerTeamTab
+              hotelId={hotel.id}
+              companyName={hotel.name}
+              members={teamMembers}
+            />
           )}
           {activeTab === "profile" && (
             <HotelProfileTab hotel={hotel} site={site} rootDomain={rootDomain} />

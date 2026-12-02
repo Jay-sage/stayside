@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { ShortletHostDashboardClient } from "@/components/host-studio/ShortletHostDashboardClient";
 import type { HotelAdminBooking } from "@/components/hotel-admin/BookingsInboxTab";
+import type { PartnerMemberRow } from "@/app/actions/partner-team";
 import type {
   DatePriceOverride,
   Hotel,
@@ -84,8 +85,13 @@ export default async function ShortletHostStudioPage({
     );
   }
 
-  const [{ data: rooms }, { data: rawBookings }, { data: priceOverrides }, { data: privateDetails }] =
-    await Promise.all([
+  const [
+    { data: rooms },
+    { data: rawBookings },
+    { data: priceOverrides },
+    { data: privateDetails },
+    { data: teamMembers },
+  ] = await Promise.all([
       supabase
         .from("room_types")
         .select("*")
@@ -107,6 +113,11 @@ export default async function ShortletHostStudioPage({
         .select("exact_address, gate_code")
         .eq("hotel_id", activeListing.id)
         .maybeSingle(),
+      supabase
+        .from("partner_members")
+        .select("id, hotel_id, full_name, email, title, presence_status, can_manage_bookings, can_chat, is_active, created_at")
+        .eq("hotel_id", activeListing.id)
+        .order("created_at", { ascending: false }),
     ]);
 
   const bookings: HotelAdminBooking[] = (rawBookings ?? []).map((b) => {
@@ -153,6 +164,7 @@ export default async function ShortletHostStudioPage({
       rooms={(rooms ?? []) as RoomType[]}
       bookings={bookings}
       priceOverrides={(priceOverrides ?? []) as DatePriceOverride[]}
+      teamMembers={(teamMembers ?? []) as PartnerMemberRow[]}
       privateGateCode={privateDetails?.gate_code ?? null}
       todayIso={todayIso}
     />

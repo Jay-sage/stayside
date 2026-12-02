@@ -10,7 +10,9 @@ import {
 } from "@/components/hotel-admin/BookingsInboxTab";
 import { HostPresenceControl } from "@/components/hotel-admin/HostPresenceControl";
 import { PartnerCalendarTab } from "@/components/hotel-admin/PartnerCalendarTab";
+import { PartnerTeamTab } from "@/components/hotel-admin/PartnerTeamTab";
 import { RoomsManagerTab } from "@/components/hotel-admin/RoomsManagerTab";
+import type { PartnerMemberRow } from "@/app/actions/partner-team";
 import { HotelProfileTab } from "@/components/hotel-admin/SettingsAndBlackoutsTabs";
 import {
   BuildingIcon,
@@ -29,13 +31,14 @@ import {
   type RoomType,
 } from "@/types/database";
 
-type HostTab = "today" | "calendar" | "bookings" | "units" | "profile";
+type HostTab = "today" | "calendar" | "bookings" | "units" | "team" | "profile";
 
 const HOST_NAV: { id: HostTab; label: string; icon: typeof HomeIcon }[] = [
   { id: "today", label: "Host Today", icon: HomeIcon },
   { id: "calendar", label: "Pricing Calendar", icon: CalendarIcon },
   { id: "bookings", label: "Guests & Deposits", icon: ClockIcon },
   { id: "units", label: "My Units", icon: BuildingIcon },
+  { id: "team", label: "Team / Hosts", icon: UserIcon },
   { id: "profile", label: "Listing & Photos", icon: UserIcon },
 ];
 
@@ -49,6 +52,7 @@ export function ShortletHostDashboardClient({
   rooms,
   bookings,
   priceOverrides,
+  teamMembers = [],
   privateGateCode,
   todayIso,
 }: {
@@ -61,6 +65,7 @@ export function ShortletHostDashboardClient({
   rooms: RoomType[];
   bookings: HotelAdminBooking[];
   priceOverrides: DatePriceOverride[];
+  teamMembers?: PartnerMemberRow[];
   privateGateCode: string | null;
   todayIso: string;
 }) {
@@ -403,6 +408,14 @@ export function ShortletHostDashboardClient({
 
           {activeTab === "units" && (
             <RoomsManagerTab hotelId={listing.id} rooms={rooms} />
+          )}
+
+          {activeTab === "team" && (
+            <PartnerTeamTab
+              hotelId={listing.id}
+              companyName={listing.name}
+              members={teamMembers}
+            />
           )}
 
           {activeTab === "profile" && (
