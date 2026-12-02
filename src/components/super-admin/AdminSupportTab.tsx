@@ -61,36 +61,30 @@ export function AdminSupportTab({
 
   return (
     <div className="space-y-5">
-      {/* Header + Chatwoot Omnichannel Bridge */}
+      {/* Header + Crisp Live Inbox Bridge */}
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-white p-5 shadow-[0_2px_20px_rgba(23,36,58,0.05)]">
         <div>
           <div className="flex items-center gap-2">
             <MessageIcon className="h-4 w-4 text-brand-primary" />
             <h2 className="font-jakarta text-base font-extrabold text-brand-ink">
-              Support Desk (Chatwoot + WhatsApp + Web)
+              Support Desk (Crisp Live Chat + Tickets)
             </h2>
           </div>
           <p className="mt-1 text-xs text-brand-muted">
-            Unified inbox for guest &amp; partner WhatsApp, Web Live Chat, and
-            Email tickets synced via Chatwoot.
+            Manage Stayside guest &amp; partner live chats in Crisp alongside
+            escalated support tickets here.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {chatwootBaseUrl ? (
-            <a
-              href={chatwootBaseUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="rounded-full bg-brand-primary px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-brand-primary-hover"
-            >
-              Open Chatwoot Live Inbox ↗
-            </a>
-          ) : (
-            <span className="rounded-full bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-800">
-              Set NEXT_PUBLIC_CHATWOOT_BASE_URL in Vercel to link live inbox
-            </span>
-          )}
+          <a
+            href={chatwootBaseUrl || "https://app.crisp.chat"}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-full bg-brand-primary px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-brand-primary-hover"
+          >
+            Open Crisp Live Inbox ↗
+          </a>
         </div>
       </div>
 

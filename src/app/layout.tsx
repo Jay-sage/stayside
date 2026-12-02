@@ -6,7 +6,7 @@ import { Footer } from "@/components/Footer";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { OnboardingModal } from "@/components/OnboardingModal";
 import { IncomingCallListener } from "@/components/IncomingCallListener";
-import { ChatwootWidget } from "@/components/ChatwootWidget";
+import { CrispWidget } from "@/components/CrispWidget";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -77,7 +77,7 @@ export default function RootLayout({
         <MobileBottomNav />
         <OnboardingModal />
         <IncomingCallListener />
-        <ChatwootWidget />
+        <CrispWidget />
       </body>
     </html>
   );

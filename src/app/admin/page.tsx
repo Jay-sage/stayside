@@ -183,7 +183,11 @@ export default async function SuperAdminPage() {
       flags={flags}
       disputes={disputes}
       supportTickets={(rawTickets ?? []) as SupportTicketRow[]}
-      chatwootBaseUrl={process.env.NEXT_PUBLIC_CHATWOOT_BASE_URL?.trim() || null}
+      chatwootBaseUrl={
+        process.env.NEXT_PUBLIC_CRISP_WEBSITE_ID?.trim()
+          ? `https://app.crisp.chat/website/${process.env.NEXT_PUBLIC_CRISP_WEBSITE_ID.trim()}/inbox/`
+          : "https://app.crisp.chat"
+      }
       currentMonth={currentMonth}
       rootDomain={rootDomain}
     />
