@@ -323,6 +323,19 @@ export function InteractiveLagosMap({
           zIndexOffset: isSelected ? 500 : 150,
         }).addTo(group);
 
+        // Approximate neighborhood privacy circle (exact address unlocks post-booking)
+        if (isSelected) {
+          L.circle([lat, lng], {
+            radius: 420,
+            color: "#2457D6",
+            weight: 1.5,
+            opacity: 0.45,
+            fillColor: "#2457D6",
+            fillOpacity: 0.1,
+            interactive: false,
+          }).addTo(group);
+        }
+
         marker.on("click", () => {
           setInternalSelectedId(hotel.id);
           onSelect?.(hotel.id);

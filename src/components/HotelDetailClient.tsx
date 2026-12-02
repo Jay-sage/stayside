@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { BookingRequestForm } from "@/components/BookingRequestForm";
+import { BookingChatWidget } from "@/components/BookingChatWidget";
+import { VoipCallWidget } from "@/components/VoipCallWidget";
 import { getHotelDisplayRating } from "@/components/HotelCard";
 import { HotelLocationCard } from "@/components/HotelMapSection";
 import { HotelReviewsModal } from "@/components/HotelReviewsModal";
@@ -85,6 +87,10 @@ export function HotelDetailClient({
   const [showInfoModal, setShowInfoModal] = useState(false);
   const [showReviewsModal, setShowReviewsModal] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [activeCall, setActiveCall] = useState<{
+    conversationId: string;
+    peerLabel: string;
+  } | null>(null);
 
   const wishlist = useWishlist();
   const liked = wishlist.has(hotel.id);
@@ -252,7 +258,7 @@ export function HotelDetailClient({
               className="mt-1.5 inline-flex cursor-pointer items-center gap-1.5 text-xs font-bold text-[#FF7138] transition hover:opacity-85"
             >
               <VerifiedBadgeIcon className="h-[18px] w-[18px] text-[#FF7138]" />
-              <span>Verified</span>
+              <span>StaySide Verified · Physically Inspected</span>
               <span
                 aria-hidden="true"
                 className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-[#FF7138]/45 text-[10px] font-semibold text-[#FF7138]"
@@ -394,6 +400,18 @@ export function HotelDetailClient({
                 </div>
               </div>
             )}
+
+            {/* Protected In-App Inquiry Chat + VoIP Call */}
+            <div className="mt-5 w-full text-left">
+              <BookingChatWidget
+                hotelId={hotel.id}
+                hotelName={hotel.name}
+                isSignedIn={Boolean(initialGuest?.isSignedIn)}
+                onStartVoipCall={(conversationId: string) =>
+                  setActiveCall({ conversationId, peerLabel: hotel.name })
+                }
+              />
+            </div>
           </div>
         </aside>
 
@@ -836,7 +854,7 @@ export function HotelDetailClient({
                 id="verified-modal-title"
                 className="relative z-10 mt-4 font-jakarta text-xl font-extrabold drop-shadow-xs"
               >
-                Verified by Stayside
+                StaySide Verified — Physically Inspected
               </h3>
               <p className="relative z-10 mt-1 text-xs text-white/95">
                 {hotel.name} · {hotel.area}, Lagos
@@ -845,23 +863,29 @@ export function HotelDetailClient({
 
             <div className="space-y-3 p-6 text-sm text-brand-ink">
               <p className="text-xs leading-relaxed text-brand-muted">
-                Every verified partner on Stayside is reviewed by our Lagos team
-                so you get a smooth, predictable day stay:
+                Every StaySide Verified partner is physically inspected by our
+                Lagos team and protected by StaySide Escrow:
               </p>
               <ul className="space-y-2 text-xs font-medium text-brand-ink">
                 <li className="flex items-center gap-2">
                   <VerifiedBadgeIcon className="h-4 w-4 shrink-0 text-[#FF7138]" />
-                  Verified hotel photos, room types &amp; amenities
+                  Physically inspected photos, rooms &amp; power/Wi-Fi backup
                 </li>
                 <li className="flex items-center gap-2">
                   <VerifiedBadgeIcon className="h-4 w-4 shrink-0 text-[#FF7138]" />
-                  Transparent Naira day-stay pricing—no surprise fees
+                  Escrow-held payouts released 24 hrs after check-in
                 </li>
                 <li className="flex items-center gap-2">
                   <VerifiedBadgeIcon className="h-4 w-4 shrink-0 text-[#FF7138]" />
-                  Direct front-desk confirmation for your {dayWindow} slot
+                  Automated refundable caution deposit protection
                 </li>
               </ul>
+
+              <div className="rounded-xl border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-[11px] leading-relaxed font-medium text-amber-900">
+                <strong>Stay protected:</strong> Always pay and chat inside
+                StaySide. Off-app transfers void your escrow guarantee and
+                automated caution deposit refund protection.
+              </div>
 
               <button
                 type="button"
@@ -1008,6 +1032,15 @@ export function HotelDetailClient({
           isSignedIn={Boolean(initialGuest?.isSignedIn)}
           onClose={() => setShowReviewsModal(false)}
           onJumpToBook={() => jumpToSection("book", "booking-form")}
+        />
+      )}
+
+      {/* Floating In-App LiveKit Audio Call Widget */}
+      {activeCall && (
+        <VoipCallWidget
+          conversationId={activeCall.conversationId}
+          peerName={activeCall.peerLabel}
+          onClose={() => setActiveCall(null)}
         />
       )}
     </div>

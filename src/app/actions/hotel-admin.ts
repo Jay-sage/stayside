@@ -121,6 +121,10 @@ export async function updateBookingStatusAction(
     return { ok: false, error: error.message };
   }
 
+  if (nextStatus === "completed") {
+    // TODO: Phase 2 - 2% StaySide Cashback Wallet (credit user_wallets & milestone perks at 3+ stays)
+  }
+
   revalidateHotelRoutes(hotel.slug);
   return { ok: true, refunded };
 }

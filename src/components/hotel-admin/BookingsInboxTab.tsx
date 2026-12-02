@@ -2,6 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import {
+  confirmNoDamageAction,
+  openDamageDisputeAction,
+} from "@/app/actions/escrow";
 import { updateBookingStatusAction } from "@/app/actions/hotel-admin";
 import { formatNaira } from "@/types/database";
 
@@ -19,6 +23,9 @@ export interface HotelAdminBooking {
   created_at: string;
   room_name: string;
   payment_status: string | null;
+  escrow_status?: string | null;
+  deposit_status?: string | null;
+  caution_deposit_ngn?: number;
 }
 
 const STATUS_FILTERS = [
@@ -86,6 +93,40 @@ export function BookingsInboxTab({
     } else {
       setFeedback(`Booking marked as ${nextStatus}.`);
     }
+    router.refresh();
+  }
+
+  async function handleNoDamage(bookingId: string) {
+    setFeedback(null);
+    setBusyId(bookingId);
+    const res = await confirmNoDamageAction(bookingId);
+    setBusyId(null);
+    if (!res.ok) {
+      setFeedback(res.error ?? "Could not release caution deposit.");
+      return;
+    }
+    setFeedback(
+      res.refunded
+        ? "No damage confirmed — automated caution deposit refund triggered via Paystack."
+        : "No damage confirmed — caution deposit marked RELEASED."
+    );
+    router.refresh();
+  }
+
+  async function handleReportDamage(bookingId: string) {
+    const notes = window.prompt(
+      "Describe the damage for StaySide dispute review (min 10 chars):"
+    );
+    if (!notes) return;
+    setFeedback(null);
+    setBusyId(bookingId);
+    const res = await openDamageDisputeAction({ bookingId, notes });
+    setBusyId(null);
+    if (!res.ok) {
+      setFeedback(res.error ?? "Could not open damage dispute.");
+      return;
+    }
+    setFeedback("Damage dispute opened. Caution deposit is frozen for review.");
     router.refresh();
   }
 
@@ -193,6 +234,14 @@ export function BookingsInboxTab({
                       <div className="text-[11px] capitalize text-brand-muted">
                         {b.payment_status ? `Pay: ${b.payment_status}` : "Pay on request"}
                       </div>
+                      {b.escrow_status && (
+                        <div className="mt-0.5 text-[10px] font-semibold text-brand-primary">
+                          Escrow: {b.escrow_status}
+                          {b.deposit_status && b.deposit_status !== "NONE"
+                            ? ` · Deposit: ${b.deposit_status}`
+                            : ""}
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3.5">
                       <span
@@ -245,6 +294,28 @@ export function BookingsInboxTab({
                             </button>
                           </>
                         )}
+                        {b.status === "completed" &&
+                          b.deposit_status !== "RELEASED" &&
+                          b.deposit_status !== "DISPUTED" && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={busyId === b.id}
+                                onClick={() => handleNoDamage(b.id)}
+                                className="cursor-pointer rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+                              >
+                                No Damage
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busyId === b.id}
+                                onClick={() => handleReportDamage(b.id)}
+                                className="cursor-pointer rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+                              >
+                                Report Damage
+                              </button>
+                            </>
+                          )}
                       </div>
                     </td>
                   </tr>

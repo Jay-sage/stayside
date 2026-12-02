@@ -512,7 +512,7 @@ export function BookingRequestForm({
         </div>
 
         {/* Price Summary */}
-        <div className="rounded-xl bg-brand-bg p-3.5 text-xs">
+        <div className="space-y-2 rounded-xl bg-brand-bg p-3.5 text-xs">
           <div className="flex items-center justify-between text-brand-muted">
             <span>
               {bookingType === "day"
@@ -523,6 +523,19 @@ export function BookingRequestForm({
               {estimatedTotal > 0 ? formatNaira(estimatedTotal) : "—"}
             </span>
           </div>
+          {(hotel.caution_deposit_ngn ?? 0) > 0 && (
+            <div className="flex items-center justify-between border-t border-brand-border/70 pt-2 text-[11px] text-brand-muted">
+              <span>Refundable caution deposit (Escrow)</span>
+              <span className="font-bold text-brand-ink">
+                {formatNaira(hotel.caution_deposit_ngn ?? 0)}
+              </span>
+            </div>
+          )}
+          <p className="border-t border-brand-border/60 pt-2 text-[11px] leading-relaxed text-brand-muted">
+            🛡️ <strong className="text-brand-ink">StaySide Escrow Shield:</strong>{" "}
+            Host payouts release 24 hrs after check-in. Off-app payments void
+            escrow &amp; caution deposit protection.
+          </p>
         </div>
 
         <button

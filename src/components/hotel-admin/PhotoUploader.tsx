@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { createClient } from "@/lib/supabase/client";
 
 export function PhotoUploader({
   hotelId,
@@ -25,7 +24,6 @@ export function PhotoUploader({
     setUploading(true);
 
     try {
-      const supabase = createClient();
       const uploadedUrls: string[] = [];
 
       for (const file of Array.from(files)) {
@@ -33,22 +31,23 @@ export function PhotoUploader({
           setError(`${file.name} exceeds 5 MB.`);
           continue;
         }
-        const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
-        const path = `${hotelId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
 
-        const { error: uploadError } = await supabase.storage
-          .from("hotel-photos")
-          .upload(path, file, { upsert: true });
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("hotelId", hotelId);
 
-        if (uploadError) {
-          setError(uploadError.message);
+        const res = await fetch("/api/upload/photo", {
+          method: "POST",
+          body: formData,
+        });
+
+        const payload = await res.json();
+        if (!res.ok || !payload.publicUrl) {
+          setError(payload.error || `Could not upload ${file.name}.`);
           continue;
         }
 
-        const { data } = supabase.storage.from("hotel-photos").getPublicUrl(path);
-        if (data?.publicUrl) {
-          uploadedUrls.push(data.publicUrl);
-        }
+        uploadedUrls.push(payload.publicUrl);
       }
 
       if (uploadedUrls.length > 0) {

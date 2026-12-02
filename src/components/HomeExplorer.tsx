@@ -30,7 +30,7 @@ import {
   readUserLocation,
   type UserLocationPref,
 } from "@/lib/location";
-import { formatNaira } from "@/types/database";
+import { computeListingRankScore, formatNaira } from "@/types/database";
 
 const InteractiveLagosMap = dynamic(
   () =>
@@ -241,8 +241,10 @@ export function HomeExplorer({
       return true;
     });
 
-    if (distanceAnchor) {
-      return [...list].sort((a, b) => {
+    return [...list].sort((a, b) => {
+      const rankA = computeListingRankScore(a);
+      const rankB = computeListingRankScore(b);
+      if (distanceAnchor) {
         const distA =
           a.lat != null && a.lng != null
             ? haversineKm(distanceAnchor.lat, distanceAnchor.lng, a.lat, a.lng)
@@ -251,11 +253,10 @@ export function HomeExplorer({
           b.lat != null && b.lng != null
             ? haversineKm(distanceAnchor.lat, distanceAnchor.lng, b.lat, b.lng)
             : 999;
-        return distA - distB;
-      });
-    }
-
-    return list;
+        return distA - rankA * 0.08 - (distB - rankB * 0.08);
+      }
+      return rankB - rankA;
+    });
   }, [hotels, areaFilter, typeFilter, searchQuery, distanceAnchor]);
 
   function getHotelDistance(h: HotelWithRooms): number | null {

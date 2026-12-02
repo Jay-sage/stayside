@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { confirmGuestCheckinAction } from "@/app/actions/escrow";
 import { ChevronLeftIcon, CalendarIcon, ClockIcon, PinIcon } from "@/components/Icons";
 import { buildWhatsAppUrl } from "@/lib/phone";
 import { formatNaira, formatTimeShort } from "@/types/database";
@@ -29,6 +31,10 @@ export interface BookingOrderItem {
   room_name: string;
   payment_status: string | null;
   payment_reference: string | null;
+  escrow_status?: string | null;
+  deposit_status?: string | null;
+  caution_deposit_ngn?: number;
+  checkin_confirmed_at?: string | null;
 }
 
 function getCountdownBadge(dateIso: string): string {
@@ -73,7 +79,25 @@ export function BookingsHistoryClient({
 }: {
   orders: BookingOrderItem[];
 }) {
+  const router = useRouter();
   const [tab, setTab] = useState<TabKey>("all");
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [escrowMsg, setEscrowMsg] = useState<string | null>(null);
+
+  async function handleConfirmCheckin(bookingId: string) {
+    setConfirmingId(bookingId);
+    setEscrowMsg(null);
+    const res = await confirmGuestCheckinAction(bookingId);
+    setConfirmingId(null);
+    if (!res.ok) {
+      setEscrowMsg(res.error ?? "Could not confirm check-in.");
+      return;
+    }
+    setEscrowMsg(
+      "Check-in confirmed! Escrow payout will auto-release to the host in 24 hours if no issue is reported."
+    );
+    router.refresh();
+  }
 
   const filtered = useMemo(() => {
     if (tab === "all") return orders;
@@ -372,6 +396,53 @@ export function BookingsHistoryClient({
                     <p className="text-xs text-brand-muted">{stayText}</p>
                   </div>
                 </div>
+
+                {/* Escrow & Caution Deposit Trust Bar */}
+                {(order.status === "confirmed" ||
+                  order.status === "completed" ||
+                  order.escrow_status) && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-brand-bg/70 px-3 py-2 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-brand-ink">
+                        🛡️ Escrow:{" "}
+                        <span className="text-brand-primary">
+                          {order.escrow_status ?? "HELD"}
+                        </span>
+                      </span>
+                      {(order.caution_deposit_ngn ?? 0) > 0 && (
+                        <span className="text-brand-muted">
+                          · Caution Deposit ({formatNaira(order.caution_deposit_ngn ?? 0)}):{" "}
+                          <strong className="text-brand-ink">
+                            {order.deposit_status ?? "HELD"}
+                          </strong>
+                        </span>
+                      )}
+                    </div>
+                    {order.status === "confirmed" && !order.checkin_confirmed_at && (
+                      <button
+                        type="button"
+                        disabled={confirmingId === order.id}
+                        onClick={() => handleConfirmCheckin(order.id)}
+                        className="cursor-pointer rounded-full bg-emerald-600 px-3 py-1 text-[11px] font-bold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+                      >
+                        {confirmingId === order.id
+                          ? "Confirming..."
+                          : "Confirm Check-in"}
+                      </button>
+                    )}
+                    {order.checkin_confirmed_at && (
+                      <span className="font-semibold text-emerald-700">
+                        ✓ Check-in confirmed (24h payout window)
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {escrowMsg && confirmingId === null && (
+                  <p className="mt-2 text-[11px] font-medium text-emerald-700">
+                    {escrowMsg}
+                  </p>
+                )}
 
                 {/* Order Actions */}
                 <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-brand-border/70 pt-3">

@@ -48,7 +48,56 @@ export interface Hotel {
   checkin_instructions?: string | null;
   weekend_day_price_ngn?: number | null;
   weekly_discount_pct?: number | null;
+  is_verified?: boolean;
+  verification_date?: string | null;
+  caution_deposit_ngn?: number;
+  response_time_minutes?: number | null;
+  inquiry_to_booking_conversion_rate?: number | null;
   created_at: string;
+}
+
+export type EscrowStatus = "HELD" | "RELEASED" | "DISPUTED" | "REFUNDED";
+export type DepositStatus = "NONE" | "HELD" | "RELEASED" | "DISPUTED" | "FORFEITED";
+
+export interface EscrowLedgerRow {
+  id: string;
+  booking_id: string;
+  hotel_id: string;
+  guest_user_id: string | null;
+  booking_amount_ngn: number;
+  caution_deposit_ngn: number;
+  escrow_status: EscrowStatus;
+  deposit_status: DepositStatus;
+  checkin_confirmed_at: string | null;
+  auto_release_at: string | null;
+  payout_released_at: string | null;
+  deposit_window_ends_at: string | null;
+  damage_evidence_urls: string[];
+  dispute_notes: string | null;
+}
+
+/**
+ * Conversion-weighted search ranking score.
+ * Rewards physically inspected listings, high ratings, fast host response times,
+ * and strong inquiry-to-booking conversion (pushing down hosts with high message
+ * volume but zero on-platform bookings).
+ */
+export function computeListingRankScore(
+  hotel: Pick<
+    Hotel,
+    | "is_verified"
+    | "response_time_minutes"
+    | "inquiry_to_booking_conversion_rate"
+  >,
+  avgRating = 4.7
+): number {
+  const verifiedBoost = hotel.is_verified !== false ? 25 : 0;
+  const ratingScore = Math.max(0, Math.min(5, avgRating)) * 8; // up to 40
+  const respMins = hotel.response_time_minutes ?? 30;
+  const speedScore = Math.max(0, 15 - Math.min(15, respMins / 10)); // up to 15
+  const convRate = hotel.inquiry_to_booking_conversion_rate ?? 0.35;
+  const conversionScore = Math.max(0, Math.min(1, convRate)) * 20; // up to 20
+  return verifiedBoost + ratingScore + speedScore + conversionScore;
 }
 
 export interface DatePriceOverride {

@@ -30,6 +30,7 @@ import {
   readRecentSearches,
 } from "@/lib/wishlist";
 import {
+  computeListingRankScore,
   formatNaira,
   formatPropertyType,
   formatTimeShort,
@@ -212,8 +213,10 @@ export function HotelListClient({
       maxP: maxPrice,
       am: amenities,
     });
-    if (effectiveAnchor) {
-      return [...list].sort((a, b) => {
+    return [...list].sort((a, b) => {
+      const rankA = computeListingRankScore(a);
+      const rankB = computeListingRankScore(b);
+      if (effectiveAnchor) {
         const dA =
           a.lat != null && a.lng != null
             ? haversineKm(effectiveAnchor.lat, effectiveAnchor.lng, a.lat, a.lng)
@@ -222,10 +225,11 @@ export function HotelListClient({
           b.lat != null && b.lng != null
             ? haversineKm(effectiveAnchor.lat, effectiveAnchor.lng, b.lat, b.lng)
             : 999;
-        return dA - dB;
-      });
-    }
-    return list;
+        // Blend proximity with verified & conversion-weighted trust score
+        return dA - rankA * 0.08 - (dB - rankB * 0.08);
+      }
+      return rankB - rankA;
+    });
   }, [hotels, query, area, stay, propertyType, minPrice, maxPrice, amenities, effectiveAnchor]);
 
   const draftPreviewCount = useMemo(

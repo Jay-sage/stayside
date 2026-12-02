@@ -67,7 +67,7 @@ export default async function HotelPortalPage({
       supabase
         .from("bookings")
         .select(
-          "id, guest_name, guest_phone, guest_email, booking_type, check_in_date, check_out_date, amount_ngn, status, notes, created_at, room_types(name), payments(status)"
+          "id, guest_name, guest_phone, guest_email, booking_type, check_in_date, check_out_date, amount_ngn, status, notes, created_at, room_types(name), payments(status), escrow_ledger(escrow_status, deposit_status, caution_deposit_ngn)"
         )
         .eq("hotel_id", hotel.id)
         .order("created_at", { ascending: false }),
@@ -90,6 +90,9 @@ export default async function HotelPortalPage({
   const bookings: HotelAdminBooking[] = (rawBookings ?? []).map((b) => {
     const room = Array.isArray(b.room_types) ? b.room_types[0] : b.room_types;
     const payment = Array.isArray(b.payments) ? b.payments[0] : b.payments;
+    const escrow = Array.isArray(b.escrow_ledger)
+      ? b.escrow_ledger[0]
+      : b.escrow_ledger;
     return {
       id: b.id,
       guest_name: b.guest_name,
@@ -104,6 +107,10 @@ export default async function HotelPortalPage({
       created_at: b.created_at,
       room_name: room?.name ?? "Room",
       payment_status: payment?.status ?? null,
+      escrow_status: escrow?.escrow_status ?? null,
+      deposit_status: escrow?.deposit_status ?? null,
+      caution_deposit_ngn:
+        escrow?.caution_deposit_ngn ?? Number(hotel.caution_deposit_ngn ?? 0),
     };
   });
 
