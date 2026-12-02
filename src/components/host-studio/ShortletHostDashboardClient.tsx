@@ -193,14 +193,6 @@ export function ShortletHostDashboardClient({
             >
               View Live Listing ↗
             </Link>
-            {hasHotelListings && (
-              <Link
-                href="/hotel"
-                className="block rounded-xl border border-brand-primary/30 bg-night-bg px-3 py-2 font-semibold text-brand-primary transition hover:bg-brand-primary hover:text-white"
-              >
-                Switch to Hotel Portal →
-              </Link>
-            )}
             <Link
               href="/messages"
               target="_blank"

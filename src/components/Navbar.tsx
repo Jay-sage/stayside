@@ -58,31 +58,58 @@ export async function Navbar() {
         </Link>
 
         <nav className="flex items-center gap-5 text-sm">
-          <Link
-            href="/"
-            className="font-medium text-brand-muted transition hover:text-brand-ink"
-          >
-            Home
-          </Link>
-          <Link
-            href="/hotels"
-            className="font-medium text-brand-muted transition hover:text-brand-ink"
-          >
-            Search
-          </Link>
-          <Link
-            href="/wishlist"
-            className="inline-flex items-center gap-1.5 font-medium text-brand-muted transition hover:text-brand-ink"
-          >
-            <HeartIcon className="h-4 w-4" />
-            Wishlist
-          </Link>
-          <Link
-            href="/contact"
-            className="font-medium text-brand-muted transition hover:text-brand-ink"
-          >
-            Contact
-          </Link>
+          {role === "hotel_admin" ? (
+            <>
+              <Link
+                href={partnerPortalHref}
+                className="font-semibold text-brand-ink transition hover:text-brand-primary"
+              >
+                {partnerPortalLabel}
+              </Link>
+              <Link
+                href="/messages"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-brand-muted transition hover:text-brand-ink"
+              >
+                Inbox
+              </Link>
+              <Link
+                href="/contact"
+                className="font-medium text-brand-muted transition hover:text-brand-ink"
+              >
+                Support
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link
+                href="/"
+                className="font-medium text-brand-muted transition hover:text-brand-ink"
+              >
+                Home
+              </Link>
+              <Link
+                href="/hotels"
+                className="font-medium text-brand-muted transition hover:text-brand-ink"
+              >
+                Search
+              </Link>
+              <Link
+                href="/wishlist"
+                className="inline-flex items-center gap-1.5 font-medium text-brand-muted transition hover:text-brand-ink"
+              >
+                <HeartIcon className="h-4 w-4" />
+                Wishlist
+              </Link>
+              <Link
+                href="/contact"
+                className="font-medium text-brand-muted transition hover:text-brand-ink"
+              >
+                Contact
+              </Link>
+            </>
+          )}
           <ThemeToggle />
 
           <Link

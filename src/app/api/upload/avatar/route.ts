@@ -43,14 +43,47 @@ export async function POST(request: Request) {
       .webp({ quality: 86 })
       .toBuffer();
 
-    const storagePath = `avatars/${user.id}-${Date.now()}.webp`;
+    const { data: ownedHotel } = await supabase
+      .from("hotels")
+      .select("id")
+      .eq("owner_id", user.id)
+      .limit(1)
+      .maybeSingle();
 
-    const { error: uploadError } = await supabase.storage
-      .from("hotel-photos")
-      .upload(storagePath, avatarBuffer, {
-        contentType: "image/webp",
-        upsert: true,
-      });
+    // hotel-photos storage RLS expects foldername[1] to be an owned hotel UUID
+    const folderPrefix = ownedHotel?.id ?? user.id;
+    const storagePath = `${folderPrefix}/avatar-${user.id}-${Date.now()}.webp`;
+
+    let uploadError: { message: string } | null = null;
+    if (
+      !ownedHotel &&
+      process.env.NEXT_PUBLIC_SUPABASE_URL &&
+      process.env.SUPABASE_SERVICE_ROLE_KEY
+    ) {
+      const { createClient: createAdminClient } = await import(
+        "@supabase/supabase-js"
+      );
+      const admin = createAdminClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL,
+        process.env.SUPABASE_SERVICE_ROLE_KEY,
+        { auth: { autoRefreshToken: false, persistSession: false } }
+      );
+      const res = await admin.storage
+        .from("hotel-photos")
+        .upload(storagePath, avatarBuffer, {
+          contentType: "image/webp",
+          upsert: true,
+        });
+      uploadError = res.error;
+    } else {
+      const res = await supabase.storage
+        .from("hotel-photos")
+        .upload(storagePath, avatarBuffer, {
+          contentType: "image/webp",
+          upsert: true,
+        });
+      uploadError = res.error;
+    }
 
     if (uploadError) {
       return NextResponse.json(

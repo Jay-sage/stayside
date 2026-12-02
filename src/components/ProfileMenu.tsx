@@ -116,27 +116,19 @@ export function ProfileMenu({
           )}
 
           {role === "hotel_admin" && (
-            <div className="mb-1.5 space-y-1">
-              {(hasShortlets || partnerPortalHref === "/host") && (
-                <Link
-                  href="/host"
-                  onClick={() => setOpen(false)}
-                  className="flex items-center justify-between rounded-xl bg-day-bg px-3.5 py-2 text-xs font-bold text-[#FF7138] transition hover:bg-[#FF7138] hover:text-white"
-                >
-                  <span>Shortlet Host Studio</span>
-                  <span>→</span>
-                </Link>
-              )}
-              {(hasHotels || partnerPortalHref === "/hotel") && (
-                <Link
-                  href="/hotel"
-                  onClick={() => setOpen(false)}
-                  className="flex items-center justify-between rounded-xl bg-night-bg px-3.5 py-2 text-xs font-bold text-brand-primary transition hover:bg-brand-primary hover:text-white"
-                >
-                  <span>{partnerPortalLabel === "Shortlet Host Studio" ? "Hotel Operations Portal" : partnerPortalLabel}</span>
-                  <span>→</span>
-                </Link>
-              )}
+            <div className="mb-1.5">
+              <Link
+                href={partnerPortalHref}
+                onClick={() => setOpen(false)}
+                className={`flex items-center justify-between rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                  partnerPortalHref === "/host"
+                    ? "bg-day-bg text-[#FF7138] hover:bg-[#FF7138] hover:text-white"
+                    : "bg-night-bg text-brand-primary hover:bg-brand-primary hover:text-white"
+                }`}
+              >
+                <span>{partnerPortalLabel}</span>
+                <span>→</span>
+              </Link>
             </div>
           )}
 
