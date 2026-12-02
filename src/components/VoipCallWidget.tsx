@@ -88,6 +88,9 @@ export function VoipCallWidget({
   const [muted, setMuted] = useState(false);
   const [speakerOn, setSpeakerOn] = useState(true);
   const [elapsed, setElapsed] = useState(0);
+  const [remoteCount, setRemoteCount] = useState(0);
+  const [micReady, setMicReady] = useState(false);
+  const [audioBlocked, setAudioBlocked] = useState(false);
   const speakerOnRef = useRef(true);
 
   function logCallEvent(
@@ -118,18 +121,31 @@ export function VoipCallWidget({
       if (track.kind !== Track.Kind.Audio || !audioContainerRef.current) return;
       const el = track.attach() as HTMLAudioElement;
       el.autoplay = true;
+      el.volume = 1.0;
       el.setAttribute("playsinline", "true");
       el.muted = !speakerOnRef.current;
       audioContainerRef.current.appendChild(el);
-      el.play().catch(() => {});
+      el.play().catch(() => {
+        if (active) setAudioBlocked(true);
+      });
     };
 
+    room.on(RoomEvent.AudioPlaybackStatusChanged, () => {
+      if (active) setAudioBlocked(!room.canPlaybackAudio);
+    });
+
+    room.on(RoomEvent.ParticipantConnected, () => {
+      if (active) setRemoteCount(room.remoteParticipants.size);
+    });
+
     room.on(RoomEvent.TrackSubscribed, (track) => {
+      if (active) setRemoteCount(room.remoteParticipants.size);
       attachAudioTrack(track);
     });
 
     room.on(RoomEvent.ParticipantDisconnected, () => {
       if (!active) return;
+      setRemoteCount(room.remoteParticipants.size);
       if (room.remoteParticipants.size === 0) {
         if (loggedEventsRef.current.has("answered")) {
           logCallEvent("ended", elapsedRef.current);
@@ -161,8 +177,28 @@ export function VoipCallWidget({
         }
 
         await room.connect(data.wsUrl, data.token);
-        await room.startAudio().catch(() => {});
-        await room.localParticipant.setMicrophoneEnabled(true);
+        if (active) setRemoteCount(room.remoteParticipants.size);
+
+        try {
+          await room.startAudio();
+          if (active) setAudioBlocked(!room.canPlaybackAudio);
+        } catch {
+          if (active) setAudioBlocked(true);
+        }
+
+        try {
+          await room.localParticipant.setMicrophoneEnabled(true);
+          if (active) setMicReady(true);
+        } catch (micErr) {
+          if (active) {
+            setMicReady(false);
+            setErrorMsg(
+              micErr instanceof Error
+                ? `Microphone blocked: ${micErr.message}`
+                : "Microphone permission denied — allow mic access in browser settings."
+            );
+          }
+        }
 
         // Attach any remote audio tracks already published before we joined
         room.remoteParticipants.forEach((participant) => {
@@ -340,6 +376,23 @@ export function VoipCallWidget({
     }
   }
 
+  async function handleEnableAudio() {
+    try {
+      await roomRef.current?.startAudio();
+      if (audioContainerRef.current) {
+        const audios = audioContainerRef.current.querySelectorAll("audio");
+        audios.forEach((a) => {
+          a.muted = false;
+          a.volume = 1.0;
+          a.play().catch(() => {});
+        });
+      }
+      setAudioBlocked(false);
+    } catch {
+      // Keep button visible if browser still blocks
+    }
+  }
+
   function endCall() {
     if (status === "ringing") {
       logCallEvent("missed");
@@ -409,6 +462,23 @@ export function VoipCallWidget({
         </h4>
         {companyName && companyName !== peerName && (
           <p className="truncate text-[11px] text-white/65">{companyName}</p>
+        )}
+
+        {status === "connected" && (
+          <p className="mt-1.5 text-[11px] font-medium text-white/70">
+            {remoteCount > 0 ? `${remoteCount + 1} in call` : "Waiting for other audio..."} ·{" "}
+            {micReady ? (muted ? "Mic muted" : "Mic live") : "Mic off"}
+          </p>
+        )}
+
+        {audioBlocked && status === "connected" && (
+          <button
+            type="button"
+            onClick={handleEnableAudio}
+            className="mt-2.5 w-full cursor-pointer rounded-xl bg-amber-500 px-3 py-2 text-xs font-extrabold text-[#0F1A30] shadow-sm transition hover:bg-amber-400"
+          >
+            Tap to Enable Call Audio
+          </button>
         )}
 
         {status === "ringing" && (
