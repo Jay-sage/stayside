@@ -2,7 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Room, RoomEvent, Track } from "livekit-client";
-import { VerifiedBadgeIcon } from "@/components/Icons";
+import {
+  MicIcon,
+  MicOffIcon,
+  PhoneOffIcon,
+  VerifiedBadgeIcon,
+  VolumeOffIcon,
+  VolumeOnIcon,
+} from "@/components/Icons";
 
 function formatTimer(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -153,41 +160,67 @@ export function VoipCallWidget({
           </p>
         )}
 
-        {/* Audio Call Controls */}
-        <div className="mt-5 flex items-center justify-center gap-3">
-          <button
-            type="button"
-            disabled={status !== "connected"}
-            onClick={toggleMute}
-            className={`cursor-pointer rounded-full px-4 py-2.5 text-xs font-bold transition disabled:opacity-40 ${
-              muted
-                ? "bg-amber-500 text-white"
-                : "bg-white/12 text-white hover:bg-white/20"
-            }`}
-          >
-            {muted ? "Unmute" : "Mute"}
-          </button>
+        {/* Audio Call Controls — Circular Icons + Labels Underneath */}
+        <div className="mt-6 flex items-start justify-center gap-6">
+          <div className="flex flex-col items-center gap-1.5">
+            <button
+              type="button"
+              aria-label={muted ? "Unmute microphone" : "Mute microphone"}
+              disabled={status !== "connected"}
+              onClick={toggleMute}
+              className={`flex h-12 w-12 cursor-pointer items-center justify-center rounded-full transition disabled:opacity-40 ${
+                muted
+                  ? "bg-amber-500 text-white shadow-md"
+                  : "bg-white/12 text-white hover:bg-white/20"
+              }`}
+            >
+              {muted ? (
+                <MicOffIcon className="h-5 w-5" />
+              ) : (
+                <MicIcon className="h-5 w-5" />
+              )}
+            </button>
+            <span className="text-[11px] font-semibold text-white/80">
+              {muted ? "Unmute" : "Mute"}
+            </span>
+          </div>
 
-          <button
-            type="button"
-            disabled={status !== "connected"}
-            onClick={toggleSpeaker}
-            className={`cursor-pointer rounded-full px-4 py-2.5 text-xs font-bold transition disabled:opacity-40 ${
-              speakerOn
-                ? "bg-brand-primary text-white"
-                : "bg-white/12 text-white hover:bg-white/20"
-            }`}
-          >
-            {speakerOn ? "Speaker On" : "Speaker Off"}
-          </button>
+          <div className="flex flex-col items-center gap-1.5">
+            <button
+              type="button"
+              aria-label={speakerOn ? "Turn speaker off" : "Turn speaker on"}
+              disabled={status !== "connected"}
+              onClick={toggleSpeaker}
+              className={`flex h-12 w-12 cursor-pointer items-center justify-center rounded-full transition disabled:opacity-40 ${
+                speakerOn
+                  ? "bg-brand-primary text-white shadow-md"
+                  : "bg-white/12 text-white hover:bg-white/20"
+              }`}
+            >
+              {speakerOn ? (
+                <VolumeOnIcon className="h-5 w-5" />
+              ) : (
+                <VolumeOffIcon className="h-5 w-5" />
+              )}
+            </button>
+            <span className="text-[11px] font-semibold text-white/80">
+              Speaker
+            </span>
+          </div>
 
-          <button
-            type="button"
-            onClick={endCall}
-            className="cursor-pointer rounded-full bg-red-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-red-700"
-          >
-            End
-          </button>
+          <div className="flex flex-col items-center gap-1.5">
+            <button
+              type="button"
+              aria-label="End call"
+              onClick={endCall}
+              className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-red-600 text-white shadow-md transition hover:bg-red-700"
+            >
+              <PhoneOffIcon className="h-5 w-5" />
+            </button>
+            <span className="text-[11px] font-semibold text-red-300">
+              End
+            </span>
+          </div>
         </div>
       </div>
     </div>

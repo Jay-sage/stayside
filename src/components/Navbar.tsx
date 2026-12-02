@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { BellIcon, HeartIcon } from "@/components/Icons";
+import { BellIcon, HeartIcon, MessageIcon } from "@/components/Icons";
 import { ProfileMenu } from "@/components/ProfileMenu";
 import { StaysideLogoMark } from "@/components/StaysideLogo";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -80,6 +80,17 @@ export async function Navbar() {
             Contact
           </Link>
           <ThemeToggle />
+
+          <Link
+            href="/messages"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Messages & Calls"
+            title="Messages & Calls"
+            className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-brand-border text-brand-ink transition hover:bg-brand-bg"
+          >
+            <MessageIcon className="h-4 w-4" />
+          </Link>
 
           <Link
             href="/notifications"

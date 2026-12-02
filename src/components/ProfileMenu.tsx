@@ -151,6 +151,15 @@ export function ProfileMenu({
               Wishlist
             </Link>
             <Link
+              href="/messages"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setOpen(false)}
+              className="block rounded-xl px-3.5 py-2 transition hover:bg-brand-bg"
+            >
+              Messages &amp; Calls ↗
+            </Link>
+            <Link
               href="/notifications"
               onClick={() => setOpen(false)}
               className="block rounded-xl px-3.5 py-2 transition hover:bg-brand-bg"

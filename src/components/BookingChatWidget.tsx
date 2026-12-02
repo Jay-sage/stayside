@@ -3,7 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { CheckCircleIcon, PinIcon, VerifiedBadgeIcon } from "@/components/Icons";
+import {
+  CheckCircleIcon,
+  MessageIcon,
+  PhoneIcon,
+  PinIcon,
+  VerifiedBadgeIcon,
+} from "@/components/Icons";
 import type { PresenceStatus } from "@/types/database";
 
 interface ChatMessage {
@@ -318,30 +324,26 @@ export function BookingChatWidget({
       </div>
 
       <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="flex-1 cursor-pointer rounded-xl border border-brand-primary/30 bg-night-bg px-3.5 py-2.5 text-xs font-bold text-brand-primary transition hover:bg-brand-primary hover:text-white"
+        <a
+          href={`/messages?hotelId=${encodeURIComponent(hotelId)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-brand-primary/30 bg-night-bg px-3.5 py-2.5 text-xs font-bold text-brand-primary transition hover:bg-brand-primary hover:text-white"
         >
-          {open ? "Hide Host Chat" : "Message Host"}
-        </button>
+          <MessageIcon className="h-3.5 w-3.5" />
+          <span>Message Host</span>
+        </a>
 
-        {isSignedIn && onStartVoipCall && (
-          <button
-            type="button"
-            onClick={() => {
-              if (conversationId) {
-                onStartVoipCall(conversationId);
-              } else {
-                setOpen(true);
-              }
-            }}
-            className="cursor-pointer rounded-xl bg-brand-accent px-3.5 py-2.5 text-xs font-bold text-white shadow-xs transition hover:opacity-90"
-            title="Secure in-app audio call via StaySide"
-          >
-            Call Host
-          </button>
-        )}
+        <a
+          href={`/messages?hotelId=${encodeURIComponent(hotelId)}&call=1`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-accent px-3.5 py-2.5 text-xs font-bold text-white shadow-xs transition hover:opacity-90"
+          title="Open secure in-app audio call in new tab"
+        >
+          <PhoneIcon className="h-3.5 w-3.5" />
+          <span>Call Host</span>
+        </a>
       </div>
 
       {open && (

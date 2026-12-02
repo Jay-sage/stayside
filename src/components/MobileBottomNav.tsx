@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   HeartIcon,
   HomeIcon,
+  MessageIcon,
   SearchIcon,
   UserIcon,
 } from "@/components/Icons";
@@ -23,6 +24,12 @@ export function MobileBottomNav() {
       label: "Search",
       icon: SearchIcon,
       active: pathname === "/hotels",
+    },
+    {
+      href: "/messages",
+      label: "Messages",
+      icon: MessageIcon,
+      active: pathname.startsWith("/messages"),
     },
     {
       href: "/wishlist",
