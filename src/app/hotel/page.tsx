@@ -39,8 +39,19 @@ export default async function HotelPortalPage({
     .order("created_at", { ascending: true });
 
   const branches = (ownedHotels ?? []) as Hotel[];
+
+  // If this partner only owns shortlets/apartments, send them to the dedicated Shortlet Host Studio
+  const hotelOnlyBranches = branches.filter(
+    (h) => (h.property_type ?? "hotel") === "hotel"
+  );
+  if (branches.length > 0 && hotelOnlyBranches.length === 0) {
+    redirect("/host");
+  }
+
+  const activeBranches =
+    hotelOnlyBranches.length > 0 ? hotelOnlyBranches : branches;
   const hotel =
-    branches.find((h) => h.id === branch) ?? branches[0] ?? null;
+    activeBranches.find((h) => h.id === branch) ?? activeBranches[0] ?? null;
 
   if (!hotel) {
     return (

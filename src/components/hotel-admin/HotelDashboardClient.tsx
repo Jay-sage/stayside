@@ -182,9 +182,9 @@ export function HotelDashboardClient({
         <aside className="hidden w-60 shrink-0 border-r border-brand-border/80 bg-white p-5 lg:block">
           <div className="mb-6">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-muted">
-                Partner Portal
-              </p>
+              <span className="inline-flex items-center rounded-full bg-night-bg px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-brand-primary">
+                Hotel Portal
+              </span>
               <span className="rounded-full bg-brand-bg px-2 py-0.5 text-[10px] font-bold text-brand-muted">
                 {branches.length} {branches.length === 1 ? "listing" : "listings"}
               </span>

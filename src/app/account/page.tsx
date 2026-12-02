@@ -15,7 +15,7 @@ export default async function AccountPage() {
     return <AccountClient user={null} bookings={[]} savedCards={[]} />;
   }
 
-  const [{ data: profile }, { data: rawBookings }, { data: rawCards }] =
+  const [{ data: profile }, { data: rawBookings }, { data: rawCards }, { data: ownedProps }] =
     await Promise.all([
       supabase
         .from("profiles")
@@ -34,7 +34,23 @@ export default async function AccountPage() {
         .select("id, brand, last4, exp_month, exp_year, bank, cardholder_name, created_at")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false }),
+      supabase
+        .from("hotels")
+        .select("property_type")
+        .eq("owner_id", user.id)
+        .limit(5),
     ]);
+
+  const ownedTypes = (ownedProps ?? []).map((p) => p.property_type ?? "hotel");
+  const partnerPortalHref =
+    ownedTypes.length > 0 &&
+    ownedTypes.every((t) => t === "shortlet" || t === "apartment")
+      ? "/host"
+      : "/hotel";
+  const partnerPortalLabel =
+    partnerPortalHref === "/host"
+      ? "Shortlet Host Studio"
+      : "Hotel Operations Portal";
 
   const bookings: AccountBookingRow[] = (rawBookings ?? []).map((b) => {
     const hotel = Array.isArray(b.hotels) ? b.hotels[0] : b.hotels;
@@ -62,6 +78,10 @@ export default async function AccountPage() {
         phone: profile?.phone ?? "",
         avatarId: profile?.avatar_id ?? "classic",
         role: (profile?.role as UserRole) ?? "guest",
+        partnerPortalHref:
+          profile?.role === "hotel_admin" ? partnerPortalHref : undefined,
+        partnerPortalLabel:
+          profile?.role === "hotel_admin" ? partnerPortalLabel : undefined,
       }}
       bookings={bookings}
       savedCards={(rawCards ?? []) as SavedCard[]}

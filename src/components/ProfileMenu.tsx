@@ -11,6 +11,8 @@ interface ProfileMenuProps {
   email: string;
   role: string;
   avatarId: string;
+  partnerPortalHref?: string;
+  partnerPortalLabel?: string;
 }
 
 export function ProfileMenu({
@@ -18,6 +20,8 @@ export function ProfileMenu({
   email,
   role,
   avatarId,
+  partnerPortalHref = "/hotel",
+  partnerPortalLabel = "Hotel Operations Portal",
 }: ProfileMenuProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -77,7 +81,13 @@ export function ProfileMenu({
                 Hi, {firstName}
               </p>
               <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold capitalize text-brand-primary">
-                {role.replace("_", " ")}
+                {role === "hotel_admin"
+                  ? partnerPortalHref === "/host"
+                    ? "Shortlet Host"
+                    : "Hotel Partner"
+                  : role === "super_admin"
+                  ? "Super Admin"
+                  : "Guest"}
               </span>
             </div>
             <p className="mt-0.5 truncate text-[11px] text-brand-muted">{email}</p>
@@ -97,11 +107,15 @@ export function ProfileMenu({
 
           {role === "hotel_admin" && (
             <Link
-              href="/hotel"
+              href={partnerPortalHref}
               onClick={() => setOpen(false)}
-              className="mb-1 flex items-center justify-between rounded-xl bg-night-bg px-3.5 py-2 text-xs font-bold text-brand-primary transition hover:bg-brand-primary hover:text-white"
+              className={`mb-1 flex items-center justify-between rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                partnerPortalHref === "/host"
+                  ? "bg-day-bg text-[#FF7138] hover:bg-[#FF7138] hover:text-white"
+                  : "bg-night-bg text-brand-primary hover:bg-brand-primary hover:text-white"
+              }`}
             >
-              <span>Hotel Admin Portal</span>
+              <span>{partnerPortalLabel}</span>
               <span>→</span>
             </Link>
           )}

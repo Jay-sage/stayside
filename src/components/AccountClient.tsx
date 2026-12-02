@@ -39,6 +39,8 @@ export function AccountClient({
     phone: string;
     avatarId: string;
     role: UserRole;
+    partnerPortalHref?: string;
+    partnerPortalLabel?: string;
   } | null;
   bookings: AccountBookingRow[];
   savedCards: SavedCard[];
@@ -140,9 +142,47 @@ export function AccountClient({
         >
           <ChevronLeftIcon className="h-5 w-5" />
         </Link>
-        <h1 className="font-jakarta text-lg font-bold text-brand-ink">Account</h1>
+        <div className="text-center">
+          <h1 className="font-jakarta text-lg font-bold text-brand-ink">
+            Guest Account
+          </h1>
+          <p className="text-[11px] text-brand-muted">
+            Trips, Escrow &amp; Saved Stays
+          </p>
+        </div>
         <span className="w-10" />
       </div>
+
+      {/* Role Switcher Banner when a Host / Hotel Partner visits Guest Mode */}
+      {user.role === "hotel_admin" && user.partnerPortalHref && (
+        <div
+          className={`mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 ${
+            user.partnerPortalHref === "/host"
+              ? "border-[#FF7138]/30 bg-day-bg/70"
+              : "border-brand-primary/25 bg-night-bg"
+          }`}
+        >
+          <div>
+            <p className="text-xs font-extrabold text-brand-ink">
+              You&apos;re viewing Guest Mode
+            </p>
+            <p className="text-[11px] text-brand-muted">
+              Manage your listings, pricing, and bookings in your dedicated{" "}
+              {user.partnerPortalLabel}.
+            </p>
+          </div>
+          <Link
+            href={user.partnerPortalHref}
+            className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:opacity-90 ${
+              user.partnerPortalHref === "/host"
+                ? "bg-[#FF7138]"
+                : "bg-brand-primary"
+            }`}
+          >
+            Open {user.partnerPortalLabel} →
+          </Link>
+        </div>
+      )}
 
       {/* Profile Header Row (matches Image 5) */}
       <div className="mb-6 flex items-center justify-between gap-3 rounded-2xl bg-white p-4 shadow-[0_4px_28px_rgba(23,36,58,0.06)]">

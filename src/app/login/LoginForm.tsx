@@ -59,8 +59,24 @@ export function LoginForm({
       destination =
         nextPath === "/admin" || nextPath?.startsWith("/admin/") ? nextPath : "/admin";
     } else if (role === "hotel_admin") {
+      const { data: owned } = await supabase
+        .from("hotels")
+        .select("property_type")
+        .eq("owner_id", data.user.id)
+        .limit(5);
+      const types = (owned ?? []).map((p) => p.property_type ?? "hotel");
+      const defaultPartnerDest =
+        types.length > 0 &&
+        types.every((t) => t === "shortlet" || t === "apartment")
+          ? "/host"
+          : "/hotel";
       destination =
-        nextPath === "/hotel" || nextPath?.startsWith("/hotel/") ? nextPath : "/hotel";
+        nextPath === "/hotel" ||
+        nextPath?.startsWith("/hotel/") ||
+        nextPath === "/host" ||
+        nextPath?.startsWith("/host/")
+          ? nextPath
+          : defaultPartnerDest;
     } else if (nextPath && nextPath.startsWith("/")) {
       destination = nextPath;
     }

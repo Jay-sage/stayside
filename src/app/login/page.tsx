@@ -22,7 +22,21 @@ export default async function LoginPage({
       .single();
 
     if (profile?.role === "super_admin") redirect("/admin");
-    if (profile?.role === "hotel_admin") redirect("/hotel");
+    if (profile?.role === "hotel_admin") {
+      const { data: owned } = await supabase
+        .from("hotels")
+        .select("property_type")
+        .eq("owner_id", user.id)
+        .limit(5);
+      const types = (owned ?? []).map((p) => p.property_type ?? "hotel");
+      if (
+        types.length > 0 &&
+        types.every((t) => t === "shortlet" || t === "apartment")
+      ) {
+        redirect("/host");
+      }
+      redirect("/hotel");
+    }
     redirect("/account");
   }
 

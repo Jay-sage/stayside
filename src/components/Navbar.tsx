@@ -14,16 +14,33 @@ export async function Navbar() {
   let role = "guest";
   let fullName = "";
   let avatarId = "classic";
+  let partnerPortalHref = "/hotel";
+  let partnerPortalLabel = "Hotel Operations Portal";
 
   if (user) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role, full_name, avatar_id")
-      .eq("id", user.id)
-      .single();
+    const [{ data: profile }, { data: ownedProps }] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("role, full_name, avatar_id")
+        .eq("id", user.id)
+        .single(),
+      supabase
+        .from("hotels")
+        .select("property_type")
+        .eq("owner_id", user.id)
+        .limit(5),
+    ]);
     role = profile?.role ?? "guest";
     fullName = profile?.full_name || user.email || "";
     avatarId = profile?.avatar_id || "classic";
+    const ownedTypes = (ownedProps ?? []).map((p) => p.property_type ?? "hotel");
+    if (
+      ownedTypes.length > 0 &&
+      ownedTypes.every((t) => t === "shortlet" || t === "apartment")
+    ) {
+      partnerPortalHref = "/host";
+      partnerPortalLabel = "Shortlet Host Studio";
+    }
   }
 
   return (
@@ -79,6 +96,8 @@ export async function Navbar() {
               email={user.email ?? ""}
               role={role}
               avatarId={avatarId}
+              partnerPortalHref={partnerPortalHref}
+              partnerPortalLabel={partnerPortalLabel}
             />
           ) : (
             <div className="flex items-center gap-2">
