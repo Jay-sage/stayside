@@ -117,6 +117,17 @@ export function VoipCallWidget({
       }
     });
 
+    room.on(RoomEvent.ParticipantDisconnected, () => {
+      if (!active) return;
+      if (room.remoteParticipants.size === 0) {
+        if (loggedEventsRef.current.has("answered")) {
+          logCallEvent("ended", elapsedRef.current);
+        }
+        room.disconnect();
+        setStatus("ended");
+      }
+    });
+
     room.on(RoomEvent.Disconnected, () => {
       if (active) setStatus("ended");
     });
@@ -250,7 +261,31 @@ export function VoipCallWidget({
     peerName,
   ]);
 
-  // Stop ringing interval once accepted/ended
+  // Auto-close dialog when call ends/declines, and auto-end if alone in room for 10s
+  useEffect(() => {
+    if (status === "ended" || status === "declined") {
+      const t = window.setTimeout(() => onClose(), 1800);
+      return () => window.clearTimeout(t);
+    }
+    if (status === "no_answer" || status === "error") {
+      const t = window.setTimeout(() => onClose(), 5000);
+      return () => window.clearTimeout(t);
+    }
+    if (status === "connected") {
+      // If the remote party never joins or silently drops for 10s, end & close automatically
+      const idleCheck = window.setInterval(() => {
+        const room = roomRef.current;
+        if (room && room.remoteParticipants.size === 0 && elapsedRef.current >= 10) {
+          logCallEvent("ended", elapsedRef.current);
+          room.disconnect();
+          setStatus("ended");
+        }
+      }, 2000);
+      return () => window.clearInterval(idleCheck);
+    }
+  }, [status, onClose]);
+
+  // Call duration timer while connected
   useEffect(() => {
     if (status !== "connected") return;
     const id = window.setInterval(() => {
