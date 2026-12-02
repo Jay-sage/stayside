@@ -23,11 +23,18 @@ export default async function HotelPortalPage({
 
   if (!user) redirect("/login?next=/hotel");
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role, full_name, avatar_url, presence_status")
-    .eq("id", user.id)
-    .single();
+  const [{ data: profile }, { data: presenceRow }] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("role, full_name")
+      .eq("id", user.id)
+      .single(),
+    supabase
+      .from("host_presence")
+      .select("avatar_url, status")
+      .eq("user_id", user.id)
+      .maybeSingle(),
+  ]);
 
   if (profile?.role === "super_admin") redirect("/admin");
   if (profile?.role !== "hotel_admin") redirect("/account");
@@ -142,10 +149,9 @@ export default async function HotelPortalPage({
       hotel={hotel}
       branches={branches}
       ownerName={profile?.full_name || "Partner"}
-      ownerAvatarUrl={(profile as { avatar_url?: string | null } | null)?.avatar_url ?? null}
+      ownerAvatarUrl={(presenceRow?.avatar_url as string | null) ?? null}
       ownerPresence={
-        ((profile as { presence_status?: PresenceStatus } | null)?.presence_status as PresenceStatus) ??
-        "online"
+        ((presenceRow?.status as PresenceStatus) || "online") as PresenceStatus
       }
       rooms={(rooms ?? []) as RoomType[]}
       bookings={bookings}

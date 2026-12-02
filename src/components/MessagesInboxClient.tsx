@@ -406,7 +406,7 @@ export function MessagesInboxClient({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
                         <p className="truncate font-jakarta text-xs font-bold text-brand-ink">
-                          {c.hotelName}
+                          {c.isHost ? c.peerName : c.hotelName}
                         </p>
                         <span
                           className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold ${pm.pill}`}
@@ -415,7 +415,9 @@ export function MessagesInboxClient({
                         </span>
                       </div>
                       <p className="truncate text-[11px] text-brand-muted">
-                        {c.isHost ? "Guest Inquiry" : c.peerName} · {c.hotelArea}
+                        {c.isHost
+                          ? `${c.hotelName} · ${c.hotelArea}`
+                          : `Rep: ${c.peerName} · ${c.hotelArea}`}
                       </p>
                     </div>
                   </button>
@@ -466,9 +468,14 @@ export function MessagesInboxClient({
                   </div>
                   <div className="min-w-0">
                     <h2 className="truncate font-jakarta text-sm font-extrabold text-brand-ink">
-                      {selectedConv.hotelName}
+                      {selectedConv.isHost
+                        ? selectedConv.peerName
+                        : selectedConv.hotelName}
                     </h2>
                     <p className="text-[11px] text-brand-muted">
+                      {selectedConv.isHost
+                        ? `${selectedConv.hotelName} · `
+                        : `Rep: ${selectedConv.peerName} · `}
                       {presenceMeta(selectedConv.peerStatus).label} ·{" "}
                       {isConfirmed
                         ? "Booking Confirmed (Unlocked)"
