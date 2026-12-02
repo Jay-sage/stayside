@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Room, RoomEvent, Track } from "livekit-client";
+import { ConnectionQuality, Room, RoomEvent, Track } from "livekit-client";
 import { createClient } from "@/lib/supabase/client";
 import {
   MicIcon,
@@ -88,8 +88,8 @@ export function VoipCallWidget({
   const [muted, setMuted] = useState(false);
   const [speakerOn, setSpeakerOn] = useState(true);
   const [elapsed, setElapsed] = useState(0);
-  const [remoteCount, setRemoteCount] = useState(0);
-  const [micReady, setMicReady] = useState(false);
+  const [showConnectedFlash, setShowConnectedFlash] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
   const [audioBlocked, setAudioBlocked] = useState(false);
   const speakerOnRef = useRef(true);
 
@@ -134,18 +134,39 @@ export function VoipCallWidget({
       if (active) setAudioBlocked(!room.canPlaybackAudio);
     });
 
-    room.on(RoomEvent.ParticipantConnected, () => {
-      if (active) setRemoteCount(room.remoteParticipants.size);
+    room.on(RoomEvent.Reconnecting, () => {
+      if (active) setReconnecting(true);
+    });
+
+    room.on(RoomEvent.Reconnected, () => {
+      if (active) setReconnecting(false);
+    });
+
+    room.on(RoomEvent.ConnectionQualityChanged, (quality) => {
+      if (!active) return;
+      if (quality === ConnectionQuality.Lost) {
+        setReconnecting(true);
+      } else if (
+        quality === ConnectionQuality.Excellent ||
+        quality === ConnectionQuality.Good ||
+        quality === ConnectionQuality.Poor
+      ) {
+        // Clear reconnecting once both sides are no longer Lost
+        const anyLost =
+          room.localParticipant.connectionQuality === ConnectionQuality.Lost ||
+          Array.from(room.remoteParticipants.values()).some(
+            (p) => p.connectionQuality === ConnectionQuality.Lost
+          );
+        setReconnecting(anyLost);
+      }
     });
 
     room.on(RoomEvent.TrackSubscribed, (track) => {
-      if (active) setRemoteCount(room.remoteParticipants.size);
       attachAudioTrack(track);
     });
 
     room.on(RoomEvent.ParticipantDisconnected, () => {
       if (!active) return;
-      setRemoteCount(room.remoteParticipants.size);
       if (room.remoteParticipants.size === 0) {
         if (loggedEventsRef.current.has("answered")) {
           logCallEvent("ended", elapsedRef.current);
@@ -177,7 +198,6 @@ export function VoipCallWidget({
         }
 
         await room.connect(data.wsUrl, data.token);
-        if (active) setRemoteCount(room.remoteParticipants.size);
 
         try {
           await room.startAudio();
@@ -188,10 +208,8 @@ export function VoipCallWidget({
 
         try {
           await room.localParticipant.setMicrophoneEnabled(true);
-          if (active) setMicReady(true);
         } catch (micErr) {
           if (active) {
-            setMicReady(false);
             setErrorMsg(
               micErr instanceof Error
                 ? `Microphone blocked: ${micErr.message}`
@@ -207,7 +225,10 @@ export function VoipCallWidget({
           });
         });
 
-        if (active) setStatus("connected");
+        if (active) {
+          setStatus("connected");
+          setShowConnectedFlash(true);
+        }
       } catch (err) {
         if (active) {
           setStatus("error");
@@ -342,6 +363,13 @@ export function VoipCallWidget({
     }
   }, [status, onClose]);
 
+  // Briefly show "Connected" for 2.5s then fade away cleanly
+  useEffect(() => {
+    if (!showConnectedFlash) return;
+    const t = window.setTimeout(() => setShowConnectedFlash(false), 2500);
+    return () => window.clearTimeout(t);
+  }, [showConnectedFlash]);
+
   // Call duration timer while connected
   useEffect(() => {
     if (status !== "connected") return;
@@ -464,12 +492,15 @@ export function VoipCallWidget({
           <p className="truncate text-[11px] text-white/65">{companyName}</p>
         )}
 
-        {status === "connected" && (
-          <p className="mt-1.5 text-[11px] font-medium text-white/70">
-            {remoteCount > 0 ? `${remoteCount + 1} in call` : "Waiting for other audio..."} ·{" "}
-            {micReady ? (muted ? "Mic muted" : "Mic live") : "Mic off"}
+        {status === "connected" && reconnecting ? (
+          <p className="mt-1.5 animate-pulse text-[11px] font-bold text-amber-400">
+            Reconnecting...
           </p>
-        )}
+        ) : status === "connected" && showConnectedFlash ? (
+          <p className="mt-1.5 text-[11px] font-bold text-emerald-400">
+            Connected
+          </p>
+        ) : null}
 
         {audioBlocked && status === "connected" && (
           <button
