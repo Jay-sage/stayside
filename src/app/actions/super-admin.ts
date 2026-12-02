@@ -133,6 +133,23 @@ export async function resolveDepositDisputeAction(
   return { ok: true };
 }
 
+export async function updateSupportTicketStatusAction(
+  ticketId: string,
+  status: "open" | "pending" | "resolved"
+): Promise<{ ok: boolean; error?: string }> {
+  const auth = await requireSuperAdmin();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  const { error } = await auth.supabase
+    .from("support_tickets")
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq("id", ticketId);
+
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/admin");
+  return { ok: true };
+}
+
 export async function updateHotelPlanAndCommissionAction(
   hotelId: string,
   plan: HotelPlan,

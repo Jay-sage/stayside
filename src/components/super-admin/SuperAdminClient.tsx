@@ -9,6 +9,10 @@ import {
   type AdminFlagRow,
 } from "@/components/super-admin/AdminApplicationsAndTrustTabs";
 import {
+  AdminSupportTab,
+  type SupportTicketRow,
+} from "@/components/super-admin/AdminSupportTab";
+import {
   AdminBookingsTab,
   type SuperAdminBookingRow,
 } from "@/components/super-admin/AdminBookingsTab";
@@ -28,6 +32,7 @@ import {
   CalendarIcon,
   CheckCircleIcon,
   HomeIcon,
+  MessageIcon,
   StarFilledIcon,
   SunIcon,
   VerifiedBadgeIcon,
@@ -41,16 +46,22 @@ type AdminTab =
   | "bookings"
   | "reviews"
   | "trust"
+  | "support"
   | "finance"
   | "sites";
 
-const NAV_ITEMS: { id: AdminTab; label: string; icon: typeof HomeIcon }[] = [
+const NAV_ITEMS: {
+  id: AdminTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
   { id: "overview", label: "Overview", icon: HomeIcon },
   { id: "applications", label: "Applications", icon: VerifiedBadgeIcon },
   { id: "hotels", label: "Partners & Verify", icon: BuildingIcon },
   { id: "bookings", label: "All Bookings", icon: CalendarIcon },
   { id: "reviews", label: "Reviews", icon: StarFilledIcon },
   { id: "trust", label: "Trust & Disputes", icon: CheckCircleIcon },
+  { id: "support", label: "Support Desk", icon: MessageIcon },
   { id: "finance", label: "Commissions", icon: CheckCircleIcon },
   { id: "sites", label: "Partner Sites", icon: SunIcon },
 ];
@@ -64,6 +75,8 @@ export function SuperAdminClient({
   reviews,
   flags = [],
   disputes = [],
+  supportTickets = [],
+  chatwootBaseUrl = null,
   currentMonth,
   rootDomain,
 }: {
@@ -75,6 +88,8 @@ export function SuperAdminClient({
   reviews: SuperAdminReviewRow[];
   flags?: AdminFlagRow[];
   disputes?: AdminDisputeRow[];
+  supportTickets?: SupportTicketRow[];
+  chatwootBaseUrl?: string | null;
   currentMonth: string;
   rootDomain: string;
 }) {
@@ -320,6 +335,12 @@ export function SuperAdminClient({
           )}
           {tab === "reviews" && <AdminReviewsTab initialReviews={reviews} />}
           {tab === "trust" && <AdminTrustTab flags={flags} disputes={disputes} />}
+          {tab === "support" && (
+            <AdminSupportTab
+              tickets={supportTickets}
+              chatwootBaseUrl={chatwootBaseUrl}
+            />
+          )}
           {tab === "finance" && (
             <AdminFinanceTab
               hotels={hotels}

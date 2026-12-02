@@ -5,6 +5,7 @@ import type {
   AdminDisputeRow,
   AdminFlagRow,
 } from "@/components/super-admin/AdminApplicationsAndTrustTabs";
+import type { SupportTicketRow } from "@/components/super-admin/AdminSupportTab";
 import type { SuperAdminBookingRow } from "@/components/super-admin/AdminBookingsTab";
 import type { SuperAdminReviewRow } from "@/components/super-admin/AdminReviewsTab";
 import type {
@@ -41,6 +42,7 @@ export default async function SuperAdminPage() {
     { data: rawReviews },
     { data: rawFlags },
     { data: rawDisputes },
+    { data: rawTickets },
   ] = await Promise.all([
     supabase.from("hotels").select("*").order("created_at", { ascending: false }),
     supabase
@@ -77,6 +79,11 @@ export default async function SuperAdminPage() {
       .select("id, booking_id, caution_deposit_ngn, deposit_status, dispute_notes, updated_at, hotels(name)")
       .eq("deposit_status", "DISPUTED")
       .order("updated_at", { ascending: false }),
+    supabase
+      .from("support_tickets")
+      .select("id, external_id, channel, requester_name, requester_email, requester_phone, subject, last_message, status, chatwoot_url, updated_at")
+      .order("updated_at", { ascending: false })
+      .limit(50),
   ]);
 
   const bookings: SuperAdminBookingRow[] = (rawBookings ?? []).map((b) => {
@@ -175,6 +182,8 @@ export default async function SuperAdminPage() {
       reviews={reviews}
       flags={flags}
       disputes={disputes}
+      supportTickets={(rawTickets ?? []) as SupportTicketRow[]}
+      chatwootBaseUrl={process.env.NEXT_PUBLIC_CHATWOOT_BASE_URL?.trim() || null}
       currentMonth={currentMonth}
       rootDomain={rootDomain}
     />
