@@ -172,11 +172,32 @@ export default async function HotelDetailPage({
 
   const typedHotel = hotel as Hotel & { room_types: RoomType[] };
 
+  const { data: hostPresenceRow } = await supabase
+    .from("host_presence")
+    .select("user_id, display_name, avatar_url, status")
+    .eq("user_id", typedHotel.owner_id)
+    .maybeSingle();
+
+  const initialHostPresence = hostPresenceRow
+    ? {
+        userId: hostPresenceRow.user_id as string,
+        displayName: (hostPresenceRow.display_name as string) || typedHotel.name,
+        avatarUrl: (hostPresenceRow.avatar_url as string | null) ?? null,
+        status: (hostPresenceRow.status as "online" | "away" | "offline") || "online",
+      }
+    : {
+        userId: typedHotel.owner_id,
+        displayName: typedHotel.name,
+        avatarUrl: null,
+        status: "online" as const,
+      };
+
   return (
     <HotelDetailClient
       hotel={typedHotel}
       rooms={typedHotel.room_types ?? []}
       initialGuest={initialGuest}
+      initialHostPresence={initialHostPresence}
       approvedReviews={approvedReviews}
       ownPendingReviews={ownPendingReviews}
       eligibleReviewBookings={eligibleBookings}

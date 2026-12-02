@@ -1,4 +1,5 @@
 export type UserRole = "guest" | "hotel_admin" | "super_admin";
+export type PresenceStatus = "online" | "away" | "offline";
 export type PropertyType = "hotel" | "shortlet" | "apartment";
 export type HotelStatus = "pending" | "approved" | "suspended";
 export type HotelPlan = "free" | "paid";

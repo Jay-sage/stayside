@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { CheckCircleIcon, PinIcon, VerifiedBadgeIcon } from "@/components/Icons";
+import type { PresenceStatus } from "@/types/database";
 
 interface ChatMessage {
   id: string;
@@ -15,15 +16,47 @@ interface ChatMessage {
   created_at: string;
 }
 
+export interface HostPresenceView {
+  userId: string;
+  displayName: string;
+  avatarUrl: string | null;
+  status: PresenceStatus;
+}
+
+function presenceMeta(status: PresenceStatus) {
+  switch (status) {
+    case "online":
+      return {
+        label: "Online",
+        dot: "bg-emerald-500",
+        pill: "bg-emerald-50 text-emerald-700",
+      };
+    case "away":
+      return {
+        label: "Away",
+        dot: "bg-amber-400",
+        pill: "bg-amber-50 text-amber-800",
+      };
+    default:
+      return {
+        label: "Offline",
+        dot: "bg-slate-400",
+        pill: "bg-slate-100 text-slate-600",
+      };
+  }
+}
+
 export function BookingChatWidget({
   hotelId,
   hotelName,
   isSignedIn,
+  initialHostPresence,
   onStartVoipCall,
 }: {
   hotelId: string;
   hotelName: string;
   isSignedIn: boolean;
+  initialHostPresence?: HostPresenceView | null;
   onStartVoipCall?: (conversationId: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -40,10 +73,61 @@ export function BookingChatWidget({
     host_direct_phone: string | null;
   } | null>(null);
 
+  const [hostPresence, setHostPresence] = useState<HostPresenceView>(
+    initialHostPresence ?? {
+      userId: "",
+      displayName: hotelName,
+      avatarUrl: null,
+      status: "online",
+    }
+  );
+
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [warning, setWarning] = useState<string | null>(null);
+  const [peerTypingName, setPeerTypingName] = useState<string | null>(null);
+
   const listEndRef = useRef<HTMLDivElement>(null);
+  const chatChannelRef = useRef<ReturnType<ReturnType<typeof createClient>["channel"]> | null>(null);
+  const lastTypingSentRef = useRef<number>(0);
+  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Subscribe to live host Online / Away / Offline status updates
+  useEffect(() => {
+    if (!hostPresence.userId) return;
+    const supabase = createClient();
+    const presenceChannel = supabase
+      .channel(`host-presence-${hostPresence.userId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "host_presence",
+          filter: `user_id=eq.${hostPresence.userId}`,
+        },
+        (payload) => {
+          const row = payload.new as {
+            display_name?: string;
+            avatar_url?: string | null;
+            status?: PresenceStatus;
+          };
+          if (row) {
+            setHostPresence((prev) => ({
+              ...prev,
+              displayName: row.display_name ?? prev.displayName,
+              avatarUrl: row.avatar_url !== undefined ? row.avatar_url : prev.avatarUrl,
+              status: row.status ?? prev.status,
+            }));
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(presenceChannel);
+    };
+  }, [hostPresence.userId]);
 
   useEffect(() => {
     if (!open || !isSignedIn) return;
@@ -62,6 +146,9 @@ export function BookingChatWidget({
           setChatMuted(Boolean(data.chatMuted));
           setPrivateDetails(data.privateDetails ?? null);
           setCurrentUserId(data.currentUserId ?? null);
+          if (data.hostPresence) {
+            setHostPresence(data.hostPresence);
+          }
         } else if (data.error) {
           setWarning(data.error);
         }
@@ -75,7 +162,7 @@ export function BookingChatWidget({
     };
   }, [open, isSignedIn, hotelId]);
 
-  // Subscribe to Supabase Realtime for instant new messages
+  // Subscribe to Supabase Realtime for instant new messages + live typing broadcast
   useEffect(() => {
     if (!conversationId) return;
     const supabase = createClient();
@@ -91,21 +178,61 @@ export function BookingChatWidget({
         },
         (payload) => {
           const next = payload.new as ChatMessage;
+          setPeerTypingName(null);
           setMessages((prev) =>
             prev.some((m) => m.id === next.id) ? prev : [...prev, next]
           );
         }
       )
+      .on("broadcast", { event: "typing" }, (payload) => {
+        const senderId = payload.payload?.userId as string | undefined;
+        const senderName = (payload.payload?.name as string | undefined) || hotelName;
+        if (!senderId || senderId === currentUserId) return;
+
+        setPeerTypingName(senderName);
+        if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+        typingTimeoutRef.current = setTimeout(() => {
+          setPeerTypingName(null);
+        }, 2600);
+      })
       .subscribe();
 
+    chatChannelRef.current = channel;
+
     return () => {
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+      chatChannelRef.current = null;
       supabase.removeChannel(channel);
     };
-  }, [conversationId]);
+  }, [conversationId, currentUserId, hotelName]);
 
   useEffect(() => {
     listEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages.length, open]);
+  }, [messages.length, peerTypingName, open]);
+
+  function handleInputChange(value: string) {
+    setInput(value);
+    const now = Date.now();
+    if (
+      chatChannelRef.current &&
+      currentUserId &&
+      value.trim().length > 0 &&
+      now - lastTypingSentRef.current > 1200
+    ) {
+      lastTypingSentRef.current = now;
+      chatChannelRef.current.send({
+        type: "broadcast",
+        event: "typing",
+        payload: {
+          userId: currentUserId,
+          name:
+            currentUserId === hostPresence.userId
+              ? hostPresence.displayName || hotelName
+              : "Guest",
+        },
+      });
+    }
+  }
 
   async function handleSend(e: React.FormEvent) {
     e.preventDefault();
@@ -141,8 +268,55 @@ export function BookingChatWidget({
     }
   }
 
+  const pm = presenceMeta(hostPresence.status);
+  const hostInitials =
+    (hostPresence.displayName || hotelName)
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() ?? "")
+      .join("") || "H";
+
   return (
     <div className="mt-4 w-full">
+      {/* Host Mini Profile Bar (Avatar + Live Online/Away/Offline Status) */}
+      <div className="mb-2.5 flex items-center justify-between gap-2.5 rounded-xl border border-brand-border/80 bg-brand-bg/50 px-3 py-2">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="relative h-8 w-8 shrink-0">
+            <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-brand-primary font-jakarta text-[11px] font-extrabold text-white">
+              {hostPresence.avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={hostPresence.avatarUrl}
+                  alt={hostPresence.displayName}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <span>{hostInitials}</span>
+              )}
+            </div>
+            <span
+              className={`absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full ring-2 ring-white ${pm.dot}`}
+              title={`Host is ${pm.label}`}
+            />
+          </div>
+          <div className="min-w-0">
+            <p className="truncate font-jakarta text-xs font-bold text-brand-ink">
+              {hostPresence.displayName || hotelName}
+            </p>
+            <p className="text-[10px] text-brand-muted">
+              Verified Host
+            </p>
+          </div>
+        </div>
+        <span
+          className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${pm.pill}`}
+        >
+          <span className={`h-1.5 w-1.5 rounded-full ${pm.dot}`} />
+          {pm.label}
+        </span>
+      </div>
+
       <div className="flex items-center gap-2">
         <button
           type="button"
@@ -175,17 +349,20 @@ export function BookingChatWidget({
           {/* Header & Anti-Circumvention Trust Shield Banner */}
           <div className="border-b border-brand-border/80 bg-brand-bg/60 px-4 py-3">
             <div className="flex items-center justify-between gap-2">
-              <p className="font-jakarta text-xs font-extrabold text-brand-ink">
-                Chat with {hotelName}
-              </p>
+              <div className="flex min-w-0 items-center gap-2">
+                <span className={`h-2 w-2 shrink-0 rounded-full ${pm.dot}`} />
+                <p className="truncate font-jakarta text-xs font-extrabold text-brand-ink">
+                  {hotelName} · {pm.label}
+                </p>
+              </div>
               <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
                   isConfirmed
                     ? "bg-emerald-50 text-emerald-700"
                     : "bg-day-bg text-day-text"
                 }`}
               >
-                {isConfirmed ? "Booking Confirmed · Unlocked" : "Pre-Booking Protected"}
+                {isConfirmed ? "Confirmed · Unlocked" : "Pre-Booking Protected"}
               </span>
             </div>
             <p className="mt-1 flex items-center gap-1 text-[10px] leading-snug text-brand-muted">
@@ -261,6 +438,19 @@ export function BookingChatWidget({
                     );
                   })
                 )}
+
+                {/* Real-Time Typing Indicator */}
+                {peerTypingName && (
+                  <div className="flex items-center gap-2 text-[11px] font-medium text-brand-muted">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-brand-bg px-2.5 py-1.5">
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-brand-primary [animation-delay:0ms]" />
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-brand-primary [animation-delay:150ms]" />
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-brand-primary [animation-delay:300ms]" />
+                    </span>
+                    <span>{peerTypingName} is typing...</span>
+                  </div>
+                )}
+
                 <div ref={listEndRef} />
               </div>
 
@@ -280,7 +470,7 @@ export function BookingChatWidget({
                   type="text"
                   value={input}
                   disabled={chatMuted || sending}
-                  onChange={(e) => setInput(e.target.value)}
+                  onChange={(e) => handleInputChange(e.target.value)}
                   placeholder={
                     chatMuted
                       ? "Chat muted (3/3 strikes)"

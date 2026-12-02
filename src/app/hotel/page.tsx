@@ -3,7 +3,12 @@ import { createClient } from "@/lib/supabase/server";
 import { HotelDashboardClient } from "@/components/hotel-admin/HotelDashboardClient";
 import type { HotelAdminBooking } from "@/components/hotel-admin/BookingsInboxTab";
 import type { BlackoutDateRow } from "@/components/hotel-admin/SettingsAndBlackoutsTabs";
-import type { DatePriceOverride, Hotel, RoomType } from "@/types/database";
+import type {
+  DatePriceOverride,
+  Hotel,
+  PresenceStatus,
+  RoomType,
+} from "@/types/database";
 
 export default async function HotelPortalPage({
   searchParams,
@@ -20,7 +25,7 @@ export default async function HotelPortalPage({
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, full_name")
+    .select("role, full_name, avatar_url, presence_status")
     .eq("id", user.id)
     .single();
 
@@ -126,6 +131,11 @@ export default async function HotelPortalPage({
       hotel={hotel}
       branches={branches}
       ownerName={profile?.full_name || "Partner"}
+      ownerAvatarUrl={(profile as { avatar_url?: string | null } | null)?.avatar_url ?? null}
+      ownerPresence={
+        ((profile as { presence_status?: PresenceStatus } | null)?.presence_status as PresenceStatus) ??
+        "online"
+      }
       rooms={(rooms ?? []) as RoomType[]}
       bookings={bookings}
       blackouts={(blackouts ?? []) as BlackoutDateRow[]}

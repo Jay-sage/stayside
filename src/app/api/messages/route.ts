@@ -105,19 +105,25 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Conversation not found." }, { status: 404 });
   }
 
-  const [{ data: messages }, { data: profile }, isConfirmed] = await Promise.all([
-    supabase
-      .from("messages")
-      .select("id, conversation_id, sender_id, body, media_url, was_redacted, created_at")
-      .eq("conversation_id", conversation.id)
-      .order("created_at", { ascending: true }),
-    supabase
-      .from("profiles")
-      .select("circumvention_strikes, chat_muted")
-      .eq("id", user.id)
-      .single(),
-    hasConfirmedBooking(supabase, conversation.hotel_id, conversation.guest_user_id),
-  ]);
+  const [{ data: messages }, { data: profile }, isConfirmed, { data: hostPresenceRow }] =
+    await Promise.all([
+      supabase
+        .from("messages")
+        .select("id, conversation_id, sender_id, body, media_url, was_redacted, created_at")
+        .eq("conversation_id", conversation.id)
+        .order("created_at", { ascending: true }),
+      supabase
+        .from("profiles")
+        .select("circumvention_strikes, chat_muted")
+        .eq("id", user.id)
+        .single(),
+      hasConfirmedBooking(supabase, conversation.hotel_id, conversation.guest_user_id),
+      supabase
+        .from("host_presence")
+        .select("user_id, display_name, avatar_url, status")
+        .eq("user_id", conversation.host_user_id)
+        .maybeSingle(),
+    ]);
 
   let privateDetails: {
     exact_address: string;
@@ -142,6 +148,19 @@ export async function GET(request: NextRequest) {
     chatMuted: Boolean(profile?.chat_muted),
     privateDetails,
     currentUserId: user.id,
+    hostPresence: hostPresenceRow
+      ? {
+          userId: hostPresenceRow.user_id,
+          displayName: hostPresenceRow.display_name,
+          avatarUrl: hostPresenceRow.avatar_url,
+          status: hostPresenceRow.status,
+        }
+      : {
+          userId: conversation.host_user_id,
+          displayName: "Host",
+          avatarUrl: null,
+          status: "online",
+        },
   });
 }
 

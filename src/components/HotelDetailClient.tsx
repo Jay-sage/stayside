@@ -3,7 +3,10 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { BookingRequestForm } from "@/components/BookingRequestForm";
-import { BookingChatWidget } from "@/components/BookingChatWidget";
+import {
+  BookingChatWidget,
+  type HostPresenceView,
+} from "@/components/BookingChatWidget";
 import { VoipCallWidget } from "@/components/VoipCallWidget";
 import { getHotelDisplayRating } from "@/components/HotelCard";
 import { HotelLocationCard } from "@/components/HotelMapSection";
@@ -56,6 +59,7 @@ export function HotelDetailClient({
   hotel,
   rooms,
   initialGuest,
+  initialHostPresence,
   approvedReviews = [],
   ownPendingReviews = [],
   eligibleReviewBookings = [],
@@ -69,6 +73,7 @@ export function HotelDetailClient({
     phone: string;
     email: string;
   };
+  initialHostPresence?: HostPresenceView | null;
   approvedReviews?: HotelReview[];
   ownPendingReviews?: HotelReview[];
   eligibleReviewBookings?: EligibleReviewBooking[];
@@ -407,6 +412,7 @@ export function HotelDetailClient({
                 hotelId={hotel.id}
                 hotelName={hotel.name}
                 isSignedIn={Boolean(initialGuest?.isSignedIn)}
+                initialHostPresence={initialHostPresence}
                 onStartVoipCall={(conversationId: string) =>
                   setActiveCall({ conversationId, peerLabel: hotel.name })
                 }

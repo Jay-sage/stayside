@@ -11,6 +11,7 @@ import {
   BookingsInboxTab,
   type HotelAdminBooking,
 } from "@/components/hotel-admin/BookingsInboxTab";
+import { HostPresenceControl } from "@/components/hotel-admin/HostPresenceControl";
 import { PartnerCalendarTab } from "@/components/hotel-admin/PartnerCalendarTab";
 import { RoomsManagerTab } from "@/components/hotel-admin/RoomsManagerTab";
 import {
@@ -32,6 +33,7 @@ import {
   formatTimeShort,
   type DatePriceOverride,
   type Hotel,
+  type PresenceStatus,
   type RoomType,
 } from "@/types/database";
 
@@ -58,6 +60,8 @@ export function HotelDashboardClient({
   hotel,
   branches,
   ownerName = "Partner",
+  ownerAvatarUrl = null,
+  ownerPresence = "online",
   rooms,
   bookings,
   blackouts,
@@ -69,6 +73,8 @@ export function HotelDashboardClient({
   hotel: Hotel;
   branches: Hotel[];
   ownerName?: string;
+  ownerAvatarUrl?: string | null;
+  ownerPresence?: PresenceStatus;
   rooms: RoomType[];
   bookings: HotelAdminBooking[];
   blackouts: BlackoutDateRow[];
@@ -240,6 +246,12 @@ export function HotelDashboardClient({
               </button>
             </div>
           </div>
+
+          <HostPresenceControl
+            ownerName={ownerName}
+            initialAvatarUrl={ownerAvatarUrl}
+            initialStatus={ownerPresence}
+          />
 
           <nav className="space-y-1">
             {NAV_ITEMS.map((item) => {
