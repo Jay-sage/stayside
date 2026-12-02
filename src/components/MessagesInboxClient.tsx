@@ -20,11 +20,12 @@ export interface InboxConversationSummary {
   hotelSlug: string;
   hotelArea: string;
   hotelPhoto: string;
+  peerUserId: string;
   peerName: string;
   peerAvatarUrl: string | null;
   peerStatus: PresenceStatus;
   hostUserId: string;
-  lastMessageAt: string;
+  updatedAt: string;
   isHost: boolean;
 }
 
@@ -62,12 +63,14 @@ function presenceMeta(status: PresenceStatus) {
 
 export function MessagesInboxClient({
   currentUserId,
+  currentUserName,
   initialConversations,
   initialHotelId,
   initialConversationId,
   autoStartCall,
 }: {
   currentUserId: string;
+  currentUserName: string;
   initialConversations: InboxConversationSummary[];
   initialHotelId: string | null;
   initialConversationId: string | null;
@@ -105,6 +108,8 @@ export function MessagesInboxClient({
   const [activeCall, setActiveCall] = useState<{
     conversationId: string;
     peerName: string;
+    companyName: string;
+    recipientUserId: string;
   } | null>(null);
 
   const autoCallTriggeredRef = useRef(false);
@@ -144,11 +149,15 @@ export function MessagesInboxClient({
               hotelSlug: "",
               hotelArea: "Lagos",
               hotelPhoto: "",
-              peerName: data.hostPresence?.displayName || "Host",
+              peerUserId:
+                data.conversation.host_user_id === currentUserId
+                  ? data.conversation.guest_user_id
+                  : data.conversation.host_user_id,
+              peerName: data.hostPresence?.displayName || "Host Representative",
               peerAvatarUrl: data.hostPresence?.avatarUrl ?? null,
               peerStatus: data.hostPresence?.status ?? "online",
               hostUserId: data.conversation.host_user_id,
-              lastMessageAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
               isHost: data.conversation.host_user_id === currentUserId,
             },
             ...prev,
@@ -197,14 +206,20 @@ export function MessagesInboxClient({
           );
         }
 
-        if (autoStartCall && !autoCallTriggeredRef.current) {
+        if (autoStartCall && !autoCallTriggeredRef.current && data.conversation) {
           autoCallTriggeredRef.current = true;
+          const isHostUser = data.conversation.host_user_id === currentUserId;
+          const targetUserId = isHostUser
+            ? data.conversation.guest_user_id
+            : data.conversation.host_user_id;
           setActiveCall({
             conversationId: selectedId,
             peerName:
-              selectedConv?.hotelName ||
+              selectedConv?.peerName ||
               data.hostPresence?.displayName ||
-              "StaySide Host",
+              "Host Representative",
+            companyName: selectedConv?.hotelName || "StaySide",
+            recipientUserId: targetUserId,
           });
         }
       })
@@ -468,7 +483,9 @@ export function MessagesInboxClient({
                     onClick={() =>
                       setActiveCall({
                         conversationId: selectedConv.id,
-                        peerName: selectedConv.hotelName,
+                        peerName: selectedConv.peerName,
+                        companyName: selectedConv.hotelName,
+                        recipientUserId: selectedConv.peerUserId,
                       })
                     }
                     className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#FF7138] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:opacity-90"
@@ -605,11 +622,15 @@ export function MessagesInboxClient({
         </section>
       </div>
 
-      {/* Floating VoIP Call Widget with Circular Icons & Labels */}
+      {/* Floating VoIP Call Widget with Ringing + Circular Icons & Labels */}
       {activeCall && (
         <VoipCallWidget
+          mode="outgoing"
           conversationId={activeCall.conversationId}
           peerName={activeCall.peerName}
+          companyName={activeCall.companyName}
+          callerName={currentUserName}
+          recipientUserId={activeCall.recipientUserId}
           onClose={() => setActiveCall(null)}
         />
       )}

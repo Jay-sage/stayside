@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import {
   AccountClient,
@@ -47,6 +48,15 @@ export default async function AccountPage() {
     ownedTypes.every((t) => t === "shortlet" || t === "apartment")
       ? "/host"
       : "/hotel";
+
+  // Partner & Admin accounts must never see the Guest Account dashboard
+  if (profile?.role === "super_admin") {
+    redirect("/admin");
+  }
+  if (profile?.role === "hotel_admin") {
+    redirect(partnerPortalHref);
+  }
+
   const partnerPortalLabel =
     partnerPortalHref === "/host"
       ? "Shortlet Host Studio"

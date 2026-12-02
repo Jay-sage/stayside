@@ -34,18 +34,26 @@ export default async function MessagesPage({
     redirect(`/login?next=${encodeURIComponent(nextUrl)}`);
   }
 
-  const { data: rawConvs } = await supabase
-    .from("conversations")
-    .select(
-      "id, hotel_id, booking_id, guest_user_id, host_user_id, last_message_at, hotels(name, slug, area, photos)"
-    )
-    .or(`guest_user_id.eq.${user.id},host_user_id.eq.${user.id}`)
-    .order("last_message_at", { ascending: false });
+  const [{ data: myProfile }, { data: rawConvs }] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("full_name, role")
+      .eq("id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("conversations")
+      .select(
+        "id, hotel_id, booking_id, guest_user_id, host_user_id, created_at, updated_at, hotels(name, slug, area, photos)"
+      )
+      .or(`guest_user_id.eq.${user.id},host_user_id.eq.${user.id}`)
+      .order("updated_at", { ascending: false }),
+  ]);
 
   const hostIds = Array.from(
     new Set((rawConvs ?? []).map((c) => c.host_user_id).filter(Boolean))
   );
 
+  // Best-effort host_presence lookup (works even if 0017 migration hasn't been run yet)
   const { data: presences } =
     hostIds.length > 0
       ? await supabase
@@ -58,7 +66,7 @@ export default async function MessagesPage({
     (presences ?? []).map((p) => [
       p.user_id as string,
       {
-        displayName: (p.display_name as string) || "Host",
+        displayName: (p.display_name as string) || "Host Representative",
         avatarUrl: (p.avatar_url as string | null) ?? null,
         status: ((p.status as PresenceStatus) || "online") as PresenceStatus,
       },
@@ -76,11 +84,14 @@ export default async function MessagesPage({
       hotelSlug: hotel?.slug ?? "",
       hotelArea: hotel?.area ?? "Lagos",
       hotelPhoto: hotel?.photos?.[0] ?? "",
-      peerName: isHost ? "Guest Inquiry" : hostInfo?.displayName || hotel?.name || "Host",
+      peerUserId: isHost ? c.guest_user_id : c.host_user_id,
+      peerName: isHost
+        ? "Guest"
+        : hostInfo?.displayName || "Host Representative",
       peerAvatarUrl: isHost ? null : hostInfo?.avatarUrl ?? null,
       peerStatus: isHost ? "online" : hostInfo?.status ?? "online",
       hostUserId: c.host_user_id,
-      lastMessageAt: c.last_message_at,
+      updatedAt: c.updated_at ?? c.created_at,
       isHost,
     };
   });
@@ -88,6 +99,7 @@ export default async function MessagesPage({
   return (
     <MessagesInboxClient
       currentUserId={user.id}
+      currentUserName={myProfile?.full_name || user.email?.split("@")[0] || "User"}
       initialConversations={conversations}
       initialHotelId={hotelId ?? null}
       initialConversationId={conversationId ?? null}

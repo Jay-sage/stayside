@@ -11,8 +11,11 @@ interface ProfileMenuProps {
   email: string;
   role: string;
   avatarId: string;
+  companyName?: string;
   partnerPortalHref?: string;
   partnerPortalLabel?: string;
+  hasShortlets?: boolean;
+  hasHotels?: boolean;
 }
 
 export function ProfileMenu({
@@ -20,8 +23,11 @@ export function ProfileMenu({
   email,
   role,
   avatarId,
+  companyName = "",
   partnerPortalHref = "/hotel",
   partnerPortalLabel = "Hotel Operations Portal",
+  hasShortlets = false,
+  hasHotels = false,
 }: ProfileMenuProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -74,11 +80,13 @@ export function ProfileMenu({
           role="menu"
           className="absolute right-0 mt-2.5 w-60 overflow-hidden rounded-2xl border border-brand-border bg-white p-2 shadow-[0_14px_40px_rgba(23,36,58,0.14)]"
         >
-          {/* Greeting header */}
+          {/* Greeting header — Alibaba-style Company + Representative for Partners */}
           <div className="mb-1.5 rounded-xl bg-brand-bg px-3.5 py-2.5">
             <div className="flex items-center justify-between gap-2">
               <p className="truncate font-jakarta text-sm font-bold text-brand-ink">
-                Hi, {firstName}
+                {role === "hotel_admin" && companyName
+                  ? companyName
+                  : `Hi, ${firstName}`}
               </p>
               <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold capitalize text-brand-primary">
                 {role === "hotel_admin"
@@ -90,7 +98,11 @@ export function ProfileMenu({
                   : "Guest"}
               </span>
             </div>
-            <p className="mt-0.5 truncate text-[11px] text-brand-muted">{email}</p>
+            <p className="mt-0.5 truncate text-[11px] text-brand-muted">
+              {role === "hotel_admin"
+                ? `Rep: ${fullName || email}`
+                : email}
+            </p>
           </div>
 
           {/* Role-specific portal shortcut */}
@@ -106,50 +118,64 @@ export function ProfileMenu({
           )}
 
           {role === "hotel_admin" && (
-            <Link
-              href={partnerPortalHref}
-              onClick={() => setOpen(false)}
-              className={`mb-1 flex items-center justify-between rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-                partnerPortalHref === "/host"
-                  ? "bg-day-bg text-[#FF7138] hover:bg-[#FF7138] hover:text-white"
-                  : "bg-night-bg text-brand-primary hover:bg-brand-primary hover:text-white"
-              }`}
-            >
-              <span>{partnerPortalLabel}</span>
-              <span>→</span>
-            </Link>
+            <div className="mb-1.5 space-y-1">
+              {(hasShortlets || partnerPortalHref === "/host") && (
+                <Link
+                  href="/host"
+                  onClick={() => setOpen(false)}
+                  className="flex items-center justify-between rounded-xl bg-day-bg px-3.5 py-2 text-xs font-bold text-[#FF7138] transition hover:bg-[#FF7138] hover:text-white"
+                >
+                  <span>Shortlet Host Studio</span>
+                  <span>→</span>
+                </Link>
+              )}
+              {(hasHotels || partnerPortalHref === "/hotel") && (
+                <Link
+                  href="/hotel"
+                  onClick={() => setOpen(false)}
+                  className="flex items-center justify-between rounded-xl bg-night-bg px-3.5 py-2 text-xs font-bold text-brand-primary transition hover:bg-brand-primary hover:text-white"
+                >
+                  <span>{partnerPortalLabel === "Shortlet Host Studio" ? "Hotel Operations Portal" : partnerPortalLabel}</span>
+                  <span>→</span>
+                </Link>
+              )}
+            </div>
           )}
 
-          {/* Profile navigation items */}
+          {/* Navigation items: Strict separation between Partner vs Guest */}
           <div className="space-y-0.5 text-xs font-medium text-brand-ink">
-            <Link
-              href="/account"
-              onClick={() => setOpen(false)}
-              className="block rounded-xl px-3.5 py-2 transition hover:bg-brand-bg"
-            >
-              My Profile
-            </Link>
-            <Link
-              href="/account/bookings"
-              onClick={() => setOpen(false)}
-              className="block rounded-xl px-3.5 py-2 transition hover:bg-brand-bg"
-            >
-              My Bookings
-            </Link>
-            <Link
-              href="/account/payment-methods"
-              onClick={() => setOpen(false)}
-              className="block rounded-xl px-3.5 py-2 transition hover:bg-brand-bg"
-            >
-              Payment Methods
-            </Link>
-            <Link
-              href="/wishlist"
-              onClick={() => setOpen(false)}
-              className="block rounded-xl px-3.5 py-2 transition hover:bg-brand-bg"
-            >
-              Wishlist
-            </Link>
+            {role === "guest" && (
+              <>
+                <Link
+                  href="/account"
+                  onClick={() => setOpen(false)}
+                  className="block rounded-xl px-3.5 py-2 transition hover:bg-brand-bg"
+                >
+                  My Profile
+                </Link>
+                <Link
+                  href="/account/bookings"
+                  onClick={() => setOpen(false)}
+                  className="block rounded-xl px-3.5 py-2 transition hover:bg-brand-bg"
+                >
+                  My Bookings
+                </Link>
+                <Link
+                  href="/account/payment-methods"
+                  onClick={() => setOpen(false)}
+                  className="block rounded-xl px-3.5 py-2 transition hover:bg-brand-bg"
+                >
+                  Payment Methods
+                </Link>
+                <Link
+                  href="/wishlist"
+                  onClick={() => setOpen(false)}
+                  className="block rounded-xl px-3.5 py-2 transition hover:bg-brand-bg"
+                >
+                  Wishlist
+                </Link>
+              </>
+            )}
             <Link
               href="/messages"
               target="_blank"

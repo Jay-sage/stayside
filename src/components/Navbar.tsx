@@ -14,8 +14,11 @@ export async function Navbar() {
   let role = "guest";
   let fullName = "";
   let avatarId = "classic";
+  let companyName = "";
   let partnerPortalHref = "/hotel";
   let partnerPortalLabel = "Hotel Operations Portal";
+  let hasShortlets = false;
+  let hasHotels = false;
 
   if (user) {
     const [{ data: profile }, { data: ownedProps }] = await Promise.all([
@@ -26,18 +29,19 @@ export async function Navbar() {
         .single(),
       supabase
         .from("hotels")
-        .select("property_type")
+        .select("name, property_type")
         .eq("owner_id", user.id)
         .limit(5),
     ]);
     role = profile?.role ?? "guest";
     fullName = profile?.full_name || user.email || "";
     avatarId = profile?.avatar_id || "classic";
-    const ownedTypes = (ownedProps ?? []).map((p) => p.property_type ?? "hotel");
-    if (
-      ownedTypes.length > 0 &&
-      ownedTypes.every((t) => t === "shortlet" || t === "apartment")
-    ) {
+    const props = ownedProps ?? [];
+    companyName = props[0]?.name ?? "";
+    const ownedTypes = props.map((p) => p.property_type ?? "hotel");
+    hasShortlets = ownedTypes.some((t) => t === "shortlet" || t === "apartment");
+    hasHotels = ownedTypes.some((t) => t === "hotel");
+    if (hasShortlets && !hasHotels) {
       partnerPortalHref = "/host";
       partnerPortalLabel = "Shortlet Host Studio";
     }
@@ -107,8 +111,11 @@ export async function Navbar() {
               email={user.email ?? ""}
               role={role}
               avatarId={avatarId}
+              companyName={companyName}
               partnerPortalHref={partnerPortalHref}
               partnerPortalLabel={partnerPortalLabel}
+              hasShortlets={hasShortlets}
+              hasHotels={hasHotels}
             />
           ) : (
             <div className="flex items-center gap-2">

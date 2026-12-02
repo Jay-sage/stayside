@@ -5,6 +5,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { OnboardingModal } from "@/components/OnboardingModal";
+import { IncomingCallListener } from "@/components/IncomingCallListener";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -67,6 +68,7 @@ export default function RootLayout({
         <Footer />
         <MobileBottomNav />
         <OnboardingModal />
+        <IncomingCallListener />
       </body>
     </html>
   );

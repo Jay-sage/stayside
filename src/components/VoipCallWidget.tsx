@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Room, RoomEvent, Track } from "livekit-client";
+import { createClient } from "@/lib/supabase/client";
 import {
   MicIcon,
   MicOffIcon,
@@ -17,29 +18,77 @@ function formatTimer(seconds: number): string {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
+function playRingTone(isIncoming: boolean) {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext })
+        .webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = isIncoming ? 520 : 440;
+    gain.gain.setValueAtTime(0.001, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.06, ctx.currentTime + 0.05);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.55);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.6);
+    setTimeout(() => {
+      ctx.close().catch(() => {});
+    }, 700);
+  } catch {
+    // Browser autoplay policy may block audio until gesture
+  }
+}
+
 export function VoipCallWidget({
   peerName,
+  companyName,
   conversationId,
   bookingId,
+  mode = "outgoing",
+  callId: providedCallId,
+  callerName,
+  recipientUserId,
   onClose,
 }: {
   peerName: string;
+  companyName?: string;
   conversationId?: string;
   bookingId?: string;
+  mode?: "outgoing" | "incoming";
+  callId?: string;
+  callerName?: string;
+  recipientUserId?: string;
   onClose: () => void;
 }) {
+  const callId = useMemo(
+    () =>
+      providedCallId ||
+      `call-${conversationId || bookingId || "room"}-${Date.now()}`,
+    [providedCallId, conversationId, bookingId]
+  );
+
   const roomRef = useRef<Room | null>(null);
   const audioContainerRef = useRef<HTMLDivElement>(null);
+  const signalChannelRef = useRef<ReturnType<ReturnType<typeof createClient>["channel"]> | null>(null);
+  const ringChannelRef = useRef<ReturnType<ReturnType<typeof createClient>["channel"]> | null>(null);
 
   const [status, setStatus] = useState<
-    "connecting" | "connected" | "error" | "ended"
-  >("connecting");
+    "ringing" | "connecting" | "connected" | "declined" | "no_answer" | "error" | "ended"
+  >(mode === "incoming" ? "connecting" : "ringing");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
   const [speakerOn, setSpeakerOn] = useState(true);
   const [elapsed, setElapsed] = useState(0);
 
+  // Connect to LiveKit room ONLY when status transitions to "connecting"
   useEffect(() => {
+    if (status !== "connecting") return;
     let active = true;
     const room = new Room();
     roomRef.current = room;
@@ -56,7 +105,7 @@ export function VoipCallWidget({
       if (active) setStatus("ended");
     });
 
-    async function connect() {
+    async function connectLiveKit() {
       try {
         const res = await fetch("/api/livekit/token", {
           method: "POST",
@@ -86,15 +135,100 @@ export function VoipCallWidget({
       }
     }
 
-    connect();
+    connectLiveKit();
 
     return () => {
       active = false;
       room.disconnect();
       roomRef.current = null;
     };
-  }, [conversationId, bookingId]);
+  }, [status, conversationId, bookingId]);
 
+  // Signaling channel for Accept / Decline / End between caller and callee
+  useEffect(() => {
+    const supabase = createClient();
+    const signalChannel = supabase
+      .channel(`stayside-call-signal-${callId}`)
+      .on("broadcast", { event: "call_accepted" }, () => {
+        setStatus((prev) => (prev === "ringing" ? "connecting" : prev));
+      })
+      .on("broadcast", { event: "call_declined" }, () => {
+        setStatus("declined");
+      })
+      .on("broadcast", { event: "call_ended" }, () => {
+        roomRef.current?.disconnect();
+        setStatus("ended");
+      })
+      .subscribe();
+
+    signalChannelRef.current = signalChannel;
+
+    let ringInterval: ReturnType<typeof setInterval> | null = null;
+    let noAnswerTimer: ReturnType<typeof setTimeout> | null = null;
+    let ringChannel: ReturnType<typeof supabase.channel> | null = null;
+
+    if (mode === "outgoing" && recipientUserId) {
+      ringChannel = supabase.channel(`stayside-calls-${recipientUserId}`);
+      ringChannelRef.current = ringChannel;
+
+      const sendRing = () => {
+        playRingTone(false);
+        ringChannel?.send({
+          type: "broadcast",
+          event: "call_ring",
+          payload: {
+            callId,
+            conversationId,
+            bookingId,
+            callerName: callerName || "Stayside User",
+            companyName: companyName || peerName,
+          },
+        });
+      };
+
+      ringChannel.subscribe((subStatus) => {
+        if (subStatus === "SUBSCRIBED") {
+          sendRing();
+          ringInterval = setInterval(sendRing, 3000);
+        }
+      });
+
+      // If callee never answers within 30 seconds, stop ringing — never connect
+      noAnswerTimer = setTimeout(() => {
+        setStatus((prev) => {
+          if (prev === "ringing") {
+            ringChannel?.send({
+              type: "broadcast",
+              event: "call_cancelled",
+              payload: { callId },
+            });
+            return "no_answer";
+          }
+          return prev;
+        });
+      }, 30000);
+    }
+
+    return () => {
+      if (ringInterval) clearInterval(ringInterval);
+      if (noAnswerTimer) clearTimeout(noAnswerTimer);
+      supabase.removeChannel(signalChannel);
+      if (ringChannel) supabase.removeChannel(ringChannel);
+      signalChannelRef.current = null;
+      ringChannelRef.current = null;
+    };
+  }, [
+    callId,
+    mode,
+    recipientUserId,
+    conversationId,
+    bookingId,
+    callerName,
+    companyName,
+    peerName,
+  ]);
+
+  // Stop ringing interval once accepted/ended
   useEffect(() => {
     if (status !== "connected") return;
     const id = window.setInterval(() => setElapsed((s) => s + 1), 1000);
@@ -121,12 +255,40 @@ export function VoipCallWidget({
   }
 
   function endCall() {
+    if (status === "ringing") {
+      ringChannelRef.current?.send({
+        type: "broadcast",
+        event: "call_cancelled",
+        payload: { callId },
+      });
+    } else {
+      signalChannelRef.current?.send({
+        type: "broadcast",
+        event: "call_ended",
+        payload: { callId },
+      });
+    }
     roomRef.current?.disconnect();
     onClose();
   }
 
+  const statusLabel =
+    status === "ringing"
+      ? "Ringing..."
+      : status === "connecting"
+      ? "Connecting Secure Audio..."
+      : status === "connected"
+      ? `In Call · ${formatTimer(elapsed)}`
+      : status === "declined"
+      ? "Call Declined"
+      : status === "no_answer"
+      ? "No Answer"
+      : status === "error"
+      ? "Call Unavailable"
+      : "Call Ended";
+
   return (
-    <div className="fixed right-4 bottom-20 z-50 w-[320px] overflow-hidden rounded-3xl border border-white/15 bg-[#0F1A30] text-white shadow-2xl sm:bottom-6">
+    <div className="fixed right-4 bottom-20 z-50 w-[330px] overflow-hidden rounded-3xl border border-white/15 bg-[#0F1A30] text-white shadow-2xl sm:bottom-6">
       {/* Hidden container for LiveKit remote audio tracks */}
       <div ref={audioContainerRef} className="hidden" />
 
@@ -140,19 +302,36 @@ export function VoipCallWidget({
       </div>
 
       <div className="p-5 text-center">
-        <p className="text-[11px] font-bold uppercase tracking-wider text-[#FFD33C]">
-          {status === "connecting"
-            ? "Connecting Secure Audio..."
-            : status === "connected"
-            ? `In Call · ${formatTimer(elapsed)}`
-            : status === "error"
-            ? "Call Unavailable"
-            : "Call Ended"}
+        <p
+          className={`text-[11px] font-bold uppercase tracking-wider ${
+            status === "ringing"
+              ? "animate-pulse text-[#FFD33C]"
+              : status === "connected"
+              ? "text-emerald-400"
+              : "text-white/75"
+          }`}
+        >
+          {statusLabel}
         </p>
 
         <h4 className="mt-1 truncate font-jakarta text-base font-extrabold">
           {peerName}
         </h4>
+        {companyName && companyName !== peerName && (
+          <p className="truncate text-[11px] text-white/65">{companyName}</p>
+        )}
+
+        {status === "ringing" && (
+          <p className="mt-2 text-[11px] text-white/65">
+            Waiting for the other party to pick up...
+          </p>
+        )}
+
+        {status === "no_answer" && (
+          <p className="mt-2 rounded-xl bg-white/10 px-3 py-2 text-[11px] text-white/80">
+            They didn&apos;t pick up. Leave a message in chat instead.
+          </p>
+        )}
 
         {errorMsg && (
           <p className="mt-2 rounded-xl bg-red-500/15 px-3 py-2 text-[11px] text-red-200">
@@ -217,9 +396,7 @@ export function VoipCallWidget({
             >
               <PhoneOffIcon className="h-5 w-5" />
             </button>
-            <span className="text-[11px] font-semibold text-red-300">
-              End
-            </span>
+            <span className="text-[11px] font-semibold text-red-300">End</span>
           </div>
         </div>
       </div>

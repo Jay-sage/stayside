@@ -197,10 +197,12 @@ export function ShortletHostDashboardClient({
               </Link>
             )}
             <Link
-              href="/account"
-              className="block px-3 py-1.5 text-[11px] font-medium text-brand-muted hover:text-brand-ink"
+              href="/messages"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block rounded-xl bg-brand-bg px-3 py-2 font-semibold text-brand-ink transition hover:bg-[#FF7138]/10 hover:text-[#FF7138]"
             >
-              Switch to Guest Mode
+              Messages &amp; Calls ↗
             </Link>
           </div>
         </aside>
@@ -241,8 +243,11 @@ export function ShortletHostDashboardClient({
                       </span>
                     </div>
                     <h1 className="mt-2 font-jakarta text-2xl font-extrabold text-brand-ink">
-                      Welcome back, {firstName}
+                      {listing.name}
                     </h1>
+                    <p className="mt-0.5 text-xs font-semibold text-brand-muted">
+                      Representative: <span className="text-brand-ink">{ownerName}</span> ({firstName}) · {listing.area}, Lagos
+                    </p>
                     <p className="mt-1 text-xs text-brand-muted">
                       Manage your entire-place bookings, automated{" "}
                       {formatNaira(listing.caution_deposit_ngn ?? 50000)} caution
