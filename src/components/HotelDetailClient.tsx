@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { BookingRequestForm } from "@/components/BookingRequestForm";
 import { getHotelDisplayRating } from "@/components/HotelCard";
@@ -85,18 +85,6 @@ export function HotelDetailClient({
   const [showInfoModal, setShowInfoModal] = useState(false);
   const [showReviewsModal, setShowReviewsModal] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
-  const [bookingInView, setBookingInView] = useState(false);
-
-  useEffect(() => {
-    const el = document.getElementById("booking-form");
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const obs = new IntersectionObserver(
-      ([entry]) => setBookingInView(entry.isIntersecting),
-      { threshold: 0.1 }
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
 
   const wishlist = useWishlist();
   const liked = wishlist.has(hotel.id);
@@ -713,37 +701,6 @@ export function HotelDetailClient({
           </div>
         </div>
       </div>
-
-      {/* =================================================================
-          MOBILE STICKY BOTTOM BOOKING BAR (hides automatically when booking form is visible)
-         ================================================================= */}
-      {selectedRoom && !bookingInView && (
-        <div className="fixed inset-x-0 bottom-[64px] z-30 border-t border-brand-border bg-white/95 px-4 py-3 shadow-[0_-8px_24px_rgba(23,36,58,0.08)] backdrop-blur md:bottom-0 lg:hidden">
-          <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-brand-muted">
-                {selectedRoom.name}
-              </p>
-              <p className="font-jakarta text-base font-extrabold text-brand-ink">
-                {formatNaira(
-                  selectedRoom.day_price_ngn ?? selectedRoom.night_price_ngn
-                )}
-                <span className="text-xs font-normal text-brand-muted">
-                  {" "}
-                  / day
-                </span>
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => jumpToSection("book", "booking-form")}
-              className="shrink-0 cursor-pointer rounded-full bg-brand-primary px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-brand-primary-hover"
-            >
-              Book Room
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* =================================================================
           MODAL 1: VERIFIED HOTEL BADGE MODAL

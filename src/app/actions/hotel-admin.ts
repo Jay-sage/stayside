@@ -466,3 +466,77 @@ export async function createHotelBranchAction(input: {
   revalidatePath("/admin");
   return { ok: true, branchId: created.id };
 }
+
+export async function upsertDatePriceOverrideAction(input: {
+  hotelId: string;
+  date: string;
+  dayPriceNgn: number | null;
+  isBlocked: boolean;
+}): Promise<{ ok: boolean; error?: string }> {
+  const auth = await requireOwnedHotel(input.hotelId);
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  const { supabase, hotel } = auth;
+  const price =
+    input.dayPriceNgn != null && Number.isFinite(input.dayPriceNgn) && input.dayPriceNgn > 0
+      ? Math.round(input.dayPriceNgn)
+      : null;
+
+  const { error } = await supabase.from("date_price_overrides").upsert(
+    {
+      hotel_id: hotel.id,
+      date: input.date,
+      day_price_ngn: price,
+      is_blocked: input.isBlocked,
+    },
+    { onConflict: "hotel_id,date" }
+  );
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidateHotelRoutes(hotel.slug);
+  return { ok: true };
+}
+
+export async function updateHostPricingAndRulesAction(input: {
+  hotelId: string;
+  weekendDayPriceNgn?: number | null;
+  weeklyDiscountPct?: number;
+  houseRules?: string;
+  checkinInstructions?: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const auth = await requireOwnedHotel(input.hotelId);
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  const { supabase, hotel } = auth;
+  const patch: Record<string, unknown> = {};
+
+  if (input.weekendDayPriceNgn !== undefined) {
+    patch.weekend_day_price_ngn =
+      input.weekendDayPriceNgn && input.weekendDayPriceNgn > 0
+        ? Math.round(input.weekendDayPriceNgn)
+        : null;
+  }
+  if (input.weeklyDiscountPct !== undefined) {
+    patch.weekly_discount_pct = Math.max(
+      0,
+      Math.min(50, Math.round(input.weeklyDiscountPct))
+    );
+  }
+  if (input.houseRules !== undefined) {
+    patch.house_rules = input.houseRules.trim() || null;
+  }
+  if (input.checkinInstructions !== undefined) {
+    patch.checkin_instructions = input.checkinInstructions.trim() || null;
+  }
+
+  const { error } = await supabase
+    .from("hotels")
+    .update(patch)
+    .eq("id", hotel.id);
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidateHotelRoutes(hotel.slug);
+  return { ok: true };
+}

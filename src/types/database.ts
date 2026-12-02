@@ -44,7 +44,19 @@ export interface Hotel {
   parent_hotel_id?: string | null;
   branch_label?: string | null;
   property_type?: PropertyType;
+  house_rules?: string | null;
+  checkin_instructions?: string | null;
+  weekend_day_price_ngn?: number | null;
+  weekly_discount_pct?: number | null;
   created_at: string;
+}
+
+export interface DatePriceOverride {
+  id: string;
+  hotel_id: string;
+  date: string;
+  day_price_ngn: number | null;
+  is_blocked: boolean;
 }
 
 export interface SavedCard {

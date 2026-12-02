@@ -3,11 +3,15 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createHotelBranchAction } from "@/app/actions/hotel-admin";
+import {
+  createHotelBranchAction,
+  updateHostPricingAndRulesAction,
+} from "@/app/actions/hotel-admin";
 import {
   BookingsInboxTab,
   type HotelAdminBooking,
 } from "@/components/hotel-admin/BookingsInboxTab";
+import { PartnerCalendarTab } from "@/components/hotel-admin/PartnerCalendarTab";
 import { RoomsManagerTab } from "@/components/hotel-admin/RoomsManagerTab";
 import {
   BlackoutDatesTab,
@@ -23,34 +27,52 @@ import {
   SunIcon,
   UserIcon,
 } from "@/components/Icons";
-import { formatNaira, formatTimeShort, type Hotel, type RoomType } from "@/types/database";
+import {
+  formatNaira,
+  formatTimeShort,
+  type DatePriceOverride,
+  type Hotel,
+  type RoomType,
+} from "@/types/database";
 
-type TabId = "overview" | "bookings" | "rooms" | "hours" | "blackouts" | "profile";
+type TabId =
+  | "overview"
+  | "calendar"
+  | "bookings"
+  | "rooms"
+  | "hours"
+  | "blackouts"
+  | "profile";
 
 const NAV_ITEMS: { id: TabId; label: string; icon: typeof HomeIcon }[] = [
-  { id: "overview", label: "Dashboard", icon: HomeIcon },
-  { id: "bookings", label: "Bookings", icon: CalendarIcon },
-  { id: "rooms", label: "Rooms", icon: BuildingIcon },
+  { id: "overview", label: "Today", icon: HomeIcon },
+  { id: "calendar", label: "Calendar", icon: CalendarIcon },
+  { id: "bookings", label: "Bookings", icon: ClockIcon },
+  { id: "rooms", label: "Rooms & Units", icon: BuildingIcon },
   { id: "hours", label: "Day-Stay Hours", icon: SunIcon },
   { id: "blackouts", label: "Blackout Dates", icon: ClockIcon },
-  { id: "profile", label: "Hotel Profile", icon: UserIcon },
+  { id: "profile", label: "Property Profile", icon: UserIcon },
 ];
 
 export function HotelDashboardClient({
   hotel,
   branches,
+  ownerName = "Partner",
   rooms,
   bookings,
   blackouts,
+  priceOverrides = [],
   site,
   rootDomain,
   todayIso,
 }: {
   hotel: Hotel;
   branches: Hotel[];
+  ownerName?: string;
   rooms: RoomType[];
   bookings: HotelAdminBooking[];
   blackouts: BlackoutDateRow[];
+  priceOverrides?: DatePriceOverride[];
   site: {
     subdomain: string;
     published: boolean;
@@ -61,6 +83,14 @@ export function HotelDashboardClient({
 }) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<TabId>("overview");
+  const [showRulesModal, setShowRulesModal] = useState(false);
+  const [houseRules, setHouseRules] = useState(hotel.house_rules ?? "");
+  const [checkinInstructions, setCheckinInstructions] = useState(
+    hotel.checkin_instructions ?? ""
+  );
+  const [savingRules, startSavingRules] = useTransition();
+  const [rulesSaved, setRulesSaved] = useState(false);
+  const firstName = ownerName.trim().split(/\s+/)[0] || "Partner";
   const [showAddBranch, setShowAddBranch] = useState(false);
   const [branchName, setBranchName] = useState("");
   const [branchLabel, setBranchLabel] = useState("");
@@ -342,9 +372,9 @@ export function HotelDashboardClient({
           {/* Top Section Header */}
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h1 className="font-jakarta text-xl font-bold text-brand-ink sm:text-2xl">
+              <h1 className="font-jakarta text-2xl font-extrabold text-brand-ink sm:text-3xl">
                 {activeTab === "overview"
-                  ? "Hotel Overview"
+                  ? `Welcome, ${firstName}!`
                   : NAV_ITEMS.find((i) => i.id === activeTab)?.label}
               </h1>
               <p className="mt-0.5 text-xs text-brand-muted">
@@ -357,9 +387,91 @@ export function HotelDashboardClient({
             </span>
           </div>
 
-          {/* TAB: OVERVIEW (HotelPro KPI cards + Room bars + Bar chart) */}
+          {/* TAB: OVERVIEW (Airbnb Host Welcome "Your Next Steps" + KPI cards + Bar chart) */}
           {activeTab === "overview" && (
             <div className="space-y-6">
+              {/* Airbnb-style "Your Next Steps" Action Cards */}
+              <div className="dark-card-surface rounded-3xl border border-brand-border/80 bg-white p-5 shadow-xs sm:p-6">
+                <div className="mb-4">
+                  <h2 className="font-jakarta text-base font-extrabold text-brand-ink">
+                    Your next steps
+                  </h2>
+                  <p className="mt-0.5 text-xs text-brand-muted">
+                    Review these quick settings so guests can book your rooms &amp;
+                    apartments smoothly.
+                  </p>
+                </div>
+
+                <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 lg:grid-cols-4">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("calendar")}
+                    className="w-48 shrink-0 cursor-pointer rounded-2xl border border-brand-border bg-brand-bg/40 p-4 text-left transition hover:border-brand-primary/50 hover:bg-night-bg/40 sm:w-auto"
+                  >
+                    <CalendarIcon className="h-5 w-5 text-brand-primary" />
+                    <p className="mt-3 font-jakarta text-xs font-extrabold text-brand-ink">
+                      Set up your calendar
+                    </p>
+                    <p className="mt-1 text-[11px] leading-snug text-brand-muted">
+                      Customize weekend pricing &amp; block dates.
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRulesSaved(false);
+                      setShowRulesModal(true);
+                    }}
+                    className="w-48 shrink-0 cursor-pointer rounded-2xl border border-brand-border bg-brand-bg/40 p-4 text-left transition hover:border-brand-primary/50 hover:bg-night-bg/40 sm:w-auto"
+                  >
+                    <BuildingIcon className="h-5 w-5 text-brand-accent" />
+                    <p className="mt-3 font-jakarta text-xs font-extrabold text-brand-ink">
+                      Add your house rules
+                    </p>
+                    <p className="mt-1 text-[11px] leading-snug text-brand-muted">
+                      {hotel.house_rules
+                        ? "Rules saved · Click to edit"
+                        : "Set clear expectations for day guests."}
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRulesSaved(false);
+                      setShowRulesModal(true);
+                    }}
+                    className="w-48 shrink-0 cursor-pointer rounded-2xl border border-brand-border bg-brand-bg/40 p-4 text-left transition hover:border-brand-primary/50 hover:bg-night-bg/40 sm:w-auto"
+                  >
+                    <ClockIcon className="h-5 w-5 text-brand-primary" />
+                    <p className="mt-3 font-jakarta text-xs font-extrabold text-brand-ink">
+                      Add check-in instructions
+                    </p>
+                    <p className="mt-1 text-[11px] leading-snug text-brand-muted">
+                      {hotel.checkin_instructions
+                        ? "Instructions saved · Click to edit"
+                        : "Tell guests how to check in at 10am."}
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("rooms")}
+                    className="w-48 shrink-0 cursor-pointer rounded-2xl border border-brand-border bg-brand-bg/40 p-4 text-left transition hover:border-brand-primary/50 hover:bg-night-bg/40 sm:w-auto"
+                  >
+                    <SunIcon className="h-5 w-5 text-brand-accent" />
+                    <p className="mt-3 font-jakarta text-xs font-extrabold text-brand-ink">
+                      Upload room photos
+                    </p>
+                    <p className="mt-1 text-[11px] leading-snug text-brand-muted">
+                      Add crisp photos &amp; perks for {rooms.length}{" "}
+                      {rooms.length === 1 ? "unit" : "units"}.
+                    </p>
+                  </button>
+                </div>
+              </div>
+
               {/* 4 KPI Cards */}
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <div className="rounded-2xl bg-white p-5 shadow-[0_2px_20px_rgba(23,36,58,0.05)]">
@@ -545,6 +657,14 @@ export function HotelDashboardClient({
             </div>
           )}
 
+          {activeTab === "calendar" && (
+            <PartnerCalendarTab
+              hotel={hotel}
+              rooms={rooms}
+              initialOverrides={priceOverrides}
+              todayIso={todayIso}
+            />
+          )}
           {activeTab === "bookings" && <BookingsInboxTab bookings={bookings} />}
           {activeTab === "rooms" && <RoomsManagerTab hotelId={hotel.id} rooms={rooms} />}
           {activeTab === "hours" && <DayStaySettingsTab hotel={hotel} />}
@@ -556,6 +676,102 @@ export function HotelDashboardClient({
           )}
         </div>
       </div>
+
+      {/* House Rules & Check-in Instructions Modal */}
+      {showRulesModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-brand-ink/50 p-4 backdrop-blur-xs"
+          onClick={() => setShowRulesModal(false)}
+        >
+          <div
+            className="dark-card-surface w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-jakarta text-lg font-extrabold text-brand-ink">
+                House Rules &amp; Check-In Instructions
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowRulesModal(false)}
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-brand-bg text-xs font-bold text-brand-ink"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                startSavingRules(async () => {
+                  const res = await updateHostPricingAndRulesAction({
+                    hotelId: hotel.id,
+                    houseRules,
+                    checkinInstructions,
+                  });
+                  if (res.ok) {
+                    setRulesSaved(true);
+                    router.refresh();
+                  }
+                });
+              }}
+              className="mt-4 space-y-4"
+            >
+              <div>
+                <label className="block text-xs font-bold text-brand-ink">
+                  Check-in instructions (shown on guest&apos;s Trip timeline)
+                </label>
+                <textarea
+                  rows={3}
+                  value={checkinInstructions}
+                  onChange={(e) => setCheckinInstructions(e.target.value)}
+                  placeholder="e.g. Present your Stayside booking ref at reception or ask security for Flat 4B smart-lock code."
+                  className="mt-1.5 w-full rounded-xl border border-brand-border bg-brand-bg/50 px-3.5 py-2.5 text-xs text-brand-ink outline-none focus:border-brand-primary"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-brand-ink">
+                  House rules
+                </label>
+                <textarea
+                  rows={3}
+                  value={houseRules}
+                  onChange={(e) => setHouseRules(e.target.value)}
+                  placeholder="e.g. No indoor smoking, valid ID required at check-in, max 2 guests per studio."
+                  className="mt-1.5 w-full rounded-xl border border-brand-border bg-brand-bg/50 px-3.5 py-2.5 text-xs text-brand-ink outline-none focus:border-brand-primary"
+                />
+              </div>
+
+              {rulesSaved && (
+                <p className="text-xs font-bold text-emerald-600">
+                  Saved! Guests will see your updated check-in instructions on
+                  their Trips page.
+                </p>
+              )}
+
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowRulesModal(false)}
+                  className="cursor-pointer rounded-full px-4 py-2 text-xs font-semibold text-brand-muted"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingRules}
+                  className="cursor-pointer rounded-full bg-brand-primary px-5 py-2.5 text-xs font-bold text-white hover:bg-brand-primary-hover disabled:opacity-60"
+                >
+                  {savingRules ? "Saving..." : "Save Instructions"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Add New Branch Modal */}
       {showAddBranch && (

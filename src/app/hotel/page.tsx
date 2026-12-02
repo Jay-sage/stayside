@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { HotelDashboardClient } from "@/components/hotel-admin/HotelDashboardClient";
 import type { HotelAdminBooking } from "@/components/hotel-admin/BookingsInboxTab";
 import type { BlackoutDateRow } from "@/components/hotel-admin/SettingsAndBlackoutsTabs";
-import type { Hotel, RoomType } from "@/types/database";
+import type { DatePriceOverride, Hotel, RoomType } from "@/types/database";
 
 export default async function HotelPortalPage({
   searchParams,
@@ -52,8 +52,13 @@ export default async function HotelPortalPage({
     );
   }
 
-  const [{ data: rooms }, { data: rawBookings }, { data: blackouts }, { data: site }] =
-    await Promise.all([
+  const [
+    { data: rooms },
+    { data: rawBookings },
+    { data: blackouts },
+    { data: site },
+    { data: priceOverrides },
+  ] = await Promise.all([
       supabase
         .from("room_types")
         .select("*")
@@ -76,6 +81,10 @@ export default async function HotelPortalPage({
         .select("subdomain, published, content")
         .eq("hotel_id", hotel.id)
         .maybeSingle(),
+      supabase
+        .from("date_price_overrides")
+        .select("id, hotel_id, date, day_price_ngn, is_blocked")
+        .eq("hotel_id", hotel.id),
     ]);
 
   const bookings: HotelAdminBooking[] = (rawBookings ?? []).map((b) => {
@@ -109,9 +118,11 @@ export default async function HotelPortalPage({
     <HotelDashboardClient
       hotel={hotel}
       branches={branches}
+      ownerName={profile?.full_name || "Partner"}
       rooms={(rooms ?? []) as RoomType[]}
       bookings={bookings}
       blackouts={(blackouts ?? []) as BlackoutDateRow[]}
+      priceOverrides={(priceOverrides ?? []) as DatePriceOverride[]}
       site={
         site
           ? {

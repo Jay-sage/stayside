@@ -18,7 +18,7 @@ export default async function AccountBookingsPage() {
   const { data: rawOrders } = await supabase
     .from("bookings")
     .select(
-      "id, booking_type, check_in_date, check_out_date, amount_ngn, status, created_at, notes, hotels(name, slug, area, photos, whatsapp, day_start, day_end), room_types(name), payments(status, reference)"
+      "id, booking_type, check_in_date, check_out_date, amount_ngn, status, created_at, notes, hotels(name, slug, area, address, lat, lng, photos, whatsapp, day_start, day_end, checkin_instructions), room_types(name), payments(status, reference)"
     )
     .eq("guest_user_id", user.id)
     .order("created_at", { ascending: false });
@@ -39,8 +39,12 @@ export default async function AccountBookingsPage() {
       hotel_name: hotel?.name ?? "Hotel",
       hotel_slug: hotel?.slug ?? "",
       hotel_area: hotel?.area ?? "Lagos",
+      hotel_address: hotel?.address ?? "",
+      hotel_lat: hotel?.lat ?? null,
+      hotel_lng: hotel?.lng ?? null,
       hotel_photo: hotel?.photos?.[0] ?? "",
       hotel_whatsapp: hotel?.whatsapp ?? "",
+      checkin_instructions: hotel?.checkin_instructions ?? null,
       day_start: hotel?.day_start ?? "10:00",
       day_end: hotel?.day_end ?? "16:00",
       room_name: room?.name ?? "Room",
