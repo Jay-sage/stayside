@@ -389,8 +389,8 @@ export function ShortletHostDashboardClient({
             <PartnerCalendarTab
               hotel={listing}
               rooms={rooms}
-              overrides={priceOverrides}
-              bookings={bookings}
+              initialOverrides={priceOverrides}
+              todayIso={todayIso}
             />
           )}
 
@@ -400,7 +400,15 @@ export function ShortletHostDashboardClient({
             <RoomsManagerTab hotelId={listing.id} rooms={rooms} />
           )}
 
-          {activeTab === "profile" && <HotelProfileTab hotel={listing} />}
+          {activeTab === "profile" && (
+            <HotelProfileTab
+              hotel={listing}
+              site={null}
+              rootDomain={
+                process.env.NEXT_PUBLIC_ROOT_DOMAIN || "stayside.ng"
+              }
+            />
+          )}
         </div>
       </div>
     </div>
