@@ -155,6 +155,16 @@ export function HotelDetailClient({
   }
 
   const dayWindow = `${formatTimeShort(hotel.day_start)} – ${formatTimeShort(hotel.day_end)}`;
+  const categoryLabel =
+    hotel.property_type === "shortlet"
+      ? "Shortlets"
+      : hotel.property_type === "apartment"
+      ? "Apartments"
+      : "Hotels";
+  const categoryHref =
+    hotel.property_type && hotel.property_type !== "hotel"
+      ? `/hotels?type=${hotel.property_type}`
+      : "/hotels";
 
   return (
     <div className="bg-white pb-24 lg:pb-0">
@@ -166,8 +176,8 @@ export function HotelDetailClient({
           {/* Mobile top header: circular back button + centered breadcrumb */}
           <div className="relative mb-4 flex items-center justify-center lg:hidden">
             <Link
-              href="/hotels"
-              aria-label="Back to hotels"
+              href={categoryHref}
+              aria-label={`Back to ${categoryLabel.toLowerCase()}`}
               className="absolute left-0 flex h-10 w-10 items-center justify-center rounded-full border border-brand-border bg-white text-brand-ink shadow-xs transition hover:bg-brand-bg"
             >
               <ChevronLeftIcon className="h-5 w-5" />
@@ -180,8 +190,8 @@ export function HotelDetailClient({
                 Home
               </Link>
               <span>›</span>
-              <Link href="/hotels" className="text-brand-ink">
-                Hotels
+              <Link href={categoryHref} className="text-brand-ink">
+                {categoryLabel}
               </Link>
             </nav>
           </div>
@@ -195,8 +205,8 @@ export function HotelDetailClient({
               Home
             </Link>
             <span>›</span>
-            <Link href="/hotels" className="transition hover:text-brand-ink">
-              Hotels
+            <Link href={categoryHref} className="transition hover:text-brand-ink">
+              {categoryLabel}
             </Link>
             <span>›</span>
             <span className="truncate text-brand-ink">{hotel.area}</span>
@@ -992,7 +1002,7 @@ export function HotelDetailClient({
             <div className="space-y-5 p-6">
               <div>
                 <h4 className="text-xs font-bold tracking-wider text-brand-muted uppercase">
-                  About this hotel
+                  About this {formatPropertyType(hotel.property_type).toLowerCase()}
                 </h4>
                 <p className="mt-1.5 text-sm leading-relaxed text-brand-ink/85">
                   {hotel.description}
