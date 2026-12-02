@@ -733,21 +733,21 @@ export function MessagesInboxClient({
                       );
 
                       return (
-                        <div key={m.id} className="flex justify-center py-1">
+                        <div key={m.id} className="flex justify-center py-0.5">
                           <div
-                            className={`inline-flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl border px-3.5 py-1.5 text-center text-[11px] font-extrabold shadow-xs sm:rounded-full sm:px-4 sm:py-2 sm:text-xs ${
+                            className={`inline-flex max-w-[92%] flex-wrap items-center justify-center gap-1 rounded-full border px-2.5 py-1 text-center text-[10px] font-bold sm:px-3 sm:text-[11px] ${
                               isDeclinedOrMissed
-                                ? "border-red-200 bg-red-50 text-red-700"
-                                : "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                ? "border-red-200 bg-red-50/90 text-red-700"
+                                : "border-emerald-200 bg-emerald-50/90 text-emerald-800"
                             }`}
                           >
                             {isDeclinedOrMissed ? (
-                              <PhoneOffIcon className="h-3.5 w-3.5 shrink-0" />
+                              <PhoneOffIcon className="h-3 w-3 shrink-0" />
                             ) : (
-                              <PhoneIcon className="h-3.5 w-3.5 shrink-0" />
+                              <PhoneIcon className="h-3 w-3 shrink-0" />
                             )}
                             <span>{cleanLabel}</span>
-                            <span className="text-[10px] font-semibold opacity-70">
+                            <span className="text-[9px] font-semibold opacity-70 sm:text-[10px]">
                               · {timeLabel}
                             </span>
                           </div>
