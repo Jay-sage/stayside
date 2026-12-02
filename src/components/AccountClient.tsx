@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { normalizeNigerianPhone } from "@/lib/phone";
+import { updateGuestProfileAction } from "@/app/actions/profile";
 import {
   BellIcon,
   ChevronLeftIcon,
@@ -101,25 +101,20 @@ export function AccountClient({
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
     setSaveMsg(null);
-    const normalized = phone.trim() ? normalizeNigerianPhone(phone) : null;
-    if (phone.trim() && !normalized) {
-      setSaveMsg("Please enter a valid Nigerian WhatsApp number.");
-      return;
-    }
-
     setSaving(true);
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("profiles")
-      .update({ full_name: fullName.trim(), phone: normalized, avatar_id: avatarId })
-      .eq("id", user!.id);
+
+    const res = await updateGuestProfileAction({
+      fullName,
+      phone,
+      avatarId,
+    });
 
     setSaving(false);
-    if (error) {
-      setSaveMsg(error.message);
+    if (!res.ok) {
+      setSaveMsg(res.error ?? "Could not save profile.");
       return;
     }
-    setPhone(normalized ?? "");
+    setPhone(res.normalizedPhone ?? "");
     setEditing(false);
     router.refresh();
   }

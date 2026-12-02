@@ -80,6 +80,7 @@ export function VoipCallWidget({
   const loggedEventsRef = useRef<Set<string>>(new Set());
   const elapsedRef = useRef<number>(0);
 
+  const [shouldConnect, setShouldConnect] = useState(mode === "incoming");
   const [status, setStatus] = useState<
     "ringing" | "connecting" | "connected" | "declined" | "no_answer" | "error" | "ended"
   >(mode === "incoming" ? "connecting" : "ringing");
@@ -87,6 +88,7 @@ export function VoipCallWidget({
   const [muted, setMuted] = useState(false);
   const [speakerOn, setSpeakerOn] = useState(true);
   const [elapsed, setElapsed] = useState(0);
+  const speakerOnRef = useRef(true);
 
   function logCallEvent(
     eventType: "answered" | "ended" | "declined" | "missed",
@@ -102,19 +104,28 @@ export function VoipCallWidget({
     }).catch(() => {});
   }
 
-  // Connect to LiveKit room ONLY when status transitions to "connecting"
+  // Connect to LiveKit room ONLY when shouldConnect becomes true (never tear down when status changes to "connected"!)
   useEffect(() => {
-    if (status !== "connecting") return;
+    if (!shouldConnect) return;
     let active = true;
-    const room = new Room();
+    const room = new Room({
+      adaptiveStream: true,
+      dynacast: true,
+    });
     roomRef.current = room;
 
+    const attachAudioTrack = (track: Track) => {
+      if (track.kind !== Track.Kind.Audio || !audioContainerRef.current) return;
+      const el = track.attach() as HTMLAudioElement;
+      el.autoplay = true;
+      el.setAttribute("playsinline", "true");
+      el.muted = !speakerOnRef.current;
+      audioContainerRef.current.appendChild(el);
+      el.play().catch(() => {});
+    };
+
     room.on(RoomEvent.TrackSubscribed, (track) => {
-      if (track.kind === Track.Kind.Audio && audioContainerRef.current) {
-        const el = track.attach();
-        el.autoplay = true;
-        audioContainerRef.current.appendChild(el);
-      }
+      attachAudioTrack(track);
     });
 
     room.on(RoomEvent.ParticipantDisconnected, () => {
@@ -150,7 +161,16 @@ export function VoipCallWidget({
         }
 
         await room.connect(data.wsUrl, data.token);
+        await room.startAudio().catch(() => {});
         await room.localParticipant.setMicrophoneEnabled(true);
+
+        // Attach any remote audio tracks already published before we joined
+        room.remoteParticipants.forEach((participant) => {
+          participant.audioTrackPublications.forEach((pub) => {
+            if (pub.track) attachAudioTrack(pub.track);
+          });
+        });
+
         if (active) setStatus("connected");
       } catch (err) {
         if (active) {
@@ -169,7 +189,7 @@ export function VoipCallWidget({
       room.disconnect();
       roomRef.current = null;
     };
-  }, [status, conversationId, bookingId]);
+  }, [shouldConnect, conversationId, bookingId]);
 
   // Signaling channel for Accept / Decline / End between caller and callee
   useEffect(() => {
@@ -178,6 +198,7 @@ export function VoipCallWidget({
       .channel(`stayside-call-signal-${callId}`)
       .on("broadcast", { event: "call_accepted" }, () => {
         logCallEvent("answered");
+        setShouldConnect(true);
         setStatus((prev) => (prev === "ringing" ? "connecting" : prev));
       })
       .on("broadcast", { event: "call_declined" }, () => {
@@ -307,11 +328,14 @@ export function VoipCallWidget({
 
   function toggleSpeaker() {
     const nextSpeaker = !speakerOn;
+    speakerOnRef.current = nextSpeaker;
     setSpeakerOn(nextSpeaker);
+    roomRef.current?.startAudio().catch(() => {});
     if (audioContainerRef.current) {
       const audios = audioContainerRef.current.querySelectorAll("audio");
       audios.forEach((a) => {
         a.muted = !nextSpeaker;
+        if (nextSpeaker) a.play().catch(() => {});
       });
     }
   }
@@ -355,8 +379,8 @@ export function VoipCallWidget({
 
   return (
     <div className="fixed right-4 bottom-20 z-50 w-[330px] overflow-hidden rounded-3xl border border-white/15 bg-[#0F1A30] text-white shadow-2xl sm:bottom-6">
-      {/* Hidden container for LiveKit remote audio tracks */}
-      <div ref={audioContainerRef} className="hidden" />
+      {/* Accessible off-screen audio container (NOT display:none, which blocks iOS Safari WebRTC audio) */}
+      <div ref={audioContainerRef} className="sr-only" aria-hidden="true" />
 
       {/* Trust Banner */}
       <div className="flex items-start gap-2 bg-[#1A2B4C] px-4 py-2.5 text-[10px] leading-snug text-white/85">

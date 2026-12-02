@@ -305,5 +305,10 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  await supabase
+    .from("conversations")
+    .update({ updated_at: new Date().toISOString() })
+    .eq("id", conversation.id);
+
   return NextResponse.json({ ok: true, message: saved }, { status: 201 });
 }
