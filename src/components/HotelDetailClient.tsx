@@ -152,7 +152,7 @@ export function HotelDetailClient({
   const dayWindow = `${formatTimeShort(hotel.day_start)} – ${formatTimeShort(hotel.day_end)}`;
 
   return (
-    <div className="bg-white">
+    <div className="bg-white pb-24 lg:pb-0">
       <div className="mx-auto max-w-[1440px] lg:flex lg:min-h-[calc(100vh-64px)]">
         {/* =================================================================
             LEFT STICKY HOTEL SIDEBAR (Chowdeck-style storefront rail)
@@ -719,6 +719,37 @@ export function HotelDetailClient({
           </div>
         </div>
       </div>
+
+      {/* =================================================================
+          DOCKED MOBILE/TABLET PRICE & BOOK ROOM BAR (flush bottom-0, zero gap)
+         ================================================================= */}
+      {selectedRoom && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-brand-border bg-white px-5 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] shadow-[0_-6px_24px_rgba(23,36,58,0.08)] lg:hidden dark:bg-[#0E172B]">
+          <div className="mx-auto flex max-w-2xl items-center justify-between gap-4">
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-brand-muted">
+                {selectedRoom.name}
+              </p>
+              <p className="font-jakarta text-lg font-extrabold leading-tight text-brand-ink">
+                {formatNaira(
+                  selectedRoom.day_price_ngn ?? selectedRoom.night_price_ngn
+                )}
+                <span className="text-xs font-medium text-brand-muted">
+                  {" "}
+                  / {selectedRoom.day_price_ngn ? "day" : "night"}
+                </span>
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => jumpToSection("book", "booking-form")}
+              className="shrink-0 cursor-pointer rounded-full bg-brand-primary px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-brand-primary-hover"
+            >
+              Book Room
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* =================================================================
           MODAL 1: VERIFIED HOTEL BADGE MODAL
