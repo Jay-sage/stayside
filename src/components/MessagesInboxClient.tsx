@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { VoipCallWidget } from "@/components/VoipCallWidget";
 import {
   CheckCircleIcon,
@@ -25,6 +26,7 @@ export interface InboxConversationSummary {
   peerUserId: string;
   peerName: string;
   peerAvatarUrl: string | null;
+  peerAvatarId?: string | null;
   peerStatus: PresenceStatus;
   hostUserId: string;
   updatedAt: string;
@@ -529,18 +531,21 @@ export function MessagesInboxClient({
                     }`}
                   >
                     <div className="relative h-10 w-10 shrink-0">
-                      <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-brand-primary font-jakarta text-xs font-extrabold text-white">
-                        {c.peerAvatarUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
+                      {c.peerAvatarUrl ? (
+                        <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-brand-primary">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={c.peerAvatarUrl}
                             alt={displayTitle}
                             className="h-full w-full object-cover"
                           />
-                        ) : (
-                          <span>{initials}</span>
-                        )}
-                      </div>
+                        </div>
+                      ) : (
+                        <ProfileAvatar
+                          avatarId={c.peerAvatarId ?? "classic"}
+                          size="md"
+                        />
+                      )}
                       <span
                         className={`absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full ring-2 ring-white ${pm.dot}`}
                       />
@@ -608,26 +613,22 @@ export function MessagesInboxClient({
                     <ChevronLeftIcon className="h-5 w-5" />
                   </button>
 
-                  <div className="relative h-9 w-9 shrink-0 sm:h-10 sm:w-10">
-                    <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-brand-primary font-jakarta text-xs font-extrabold text-white">
-                      {selectedConv.peerAvatarUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
+                  <div className="relative h-10 w-10 shrink-0">
+                    {selectedConv.peerAvatarUrl ? (
+                      <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-brand-primary">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={selectedConv.peerAvatarUrl}
                           alt={selectedConv.peerName}
                           className="h-full w-full object-cover"
                         />
-                      ) : (
-                        <span>
-                          {(selectedConv.isHost
-                            ? selectedConv.peerName
-                            : selectedConv.hotelName
-                          )
-                            .slice(0, 2)
-                            .toUpperCase()}
-                        </span>
-                      )}
-                    </div>
+                      </div>
+                    ) : (
+                      <ProfileAvatar
+                        avatarId={selectedConv.peerAvatarId ?? "classic"}
+                        size="md"
+                      />
+                    )}
                     <span
                       className={`absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full ring-2 ring-white ${
                         presenceMeta(selectedConv.peerStatus).dot

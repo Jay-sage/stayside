@@ -81,15 +81,19 @@ export default async function MessagesPage({
     participantIds.length > 0
       ? nameClient
           .from("profiles")
-          .select("id, full_name")
+          .select("id, full_name, avatar_id, avatar_url")
           .in("id", participantIds)
       : Promise.resolve({ data: [] }),
   ]);
 
-  const nameByUserId = new Map(
+  const profileByUserId = new Map(
     (participantProfiles ?? []).map((p) => [
       p.id as string,
-      (p.full_name as string) || "",
+      {
+        fullName: (p.full_name as string) || "",
+        avatarId: (p.avatar_id as string | null) ?? "classic",
+        avatarUrl: (p.avatar_url as string | null) ?? null,
+      },
     ])
   );
 
@@ -108,10 +112,12 @@ export default async function MessagesPage({
     const hotel = Array.isArray(c.hotels) ? c.hotels[0] : c.hotels;
     const isHost = c.host_user_id === user.id;
     const hostInfo = presenceByHost.get(c.host_user_id);
-    const guestDisplayName = nameByUserId.get(c.guest_user_id) || "Guest";
+    const guestProfile = profileByUserId.get(c.guest_user_id);
+    const hostProfile = profileByUserId.get(c.host_user_id);
+    const guestDisplayName = guestProfile?.fullName || "Guest";
     const hostDisplayName =
       hostInfo?.displayName ||
-      nameByUserId.get(c.host_user_id) ||
+      hostProfile?.fullName ||
       "Host Representative";
     return {
       id: c.id,
@@ -122,7 +128,12 @@ export default async function MessagesPage({
       hotelPhoto: hotel?.photos?.[0] ?? "",
       peerUserId: isHost ? c.guest_user_id : c.host_user_id,
       peerName: isHost ? guestDisplayName : hostDisplayName,
-      peerAvatarUrl: isHost ? null : hostInfo?.avatarUrl ?? null,
+      peerAvatarUrl: isHost
+        ? guestProfile?.avatarUrl ?? null
+        : hostInfo?.avatarUrl ?? hostProfile?.avatarUrl ?? null,
+      peerAvatarId: isHost
+        ? guestProfile?.avatarId ?? "classic"
+        : hostProfile?.avatarId ?? "classic",
       peerStatus: isHost ? "online" : hostInfo?.status ?? "online",
       hostUserId: c.host_user_id,
       updatedAt: c.updated_at ?? c.created_at,
