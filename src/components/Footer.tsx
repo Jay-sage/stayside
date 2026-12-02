@@ -1,7 +1,14 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { StaysideLogoMark } from "@/components/StaysideLogo";
 
 export function Footer() {
+  const pathname = usePathname();
+  const showFooter = pathname === "/" || pathname === "/hotels";
+  if (!showFooter) return null;
+
   return (
     <footer className="bg-[#0D1524] text-white">
       <div className="mx-auto max-w-6xl px-5 pt-10 pb-28 md:px-6 md:pt-14 md:pb-12">

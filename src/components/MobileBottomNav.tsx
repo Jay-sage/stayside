@@ -15,7 +15,8 @@ export function MobileBottomNav() {
 
   const isDetailPage =
     pathname.startsWith("/hotels/") && pathname.split("/").length >= 3;
-  if (isDetailPage) return null;
+  const isMessagesPage = pathname.startsWith("/messages");
+  if (isDetailPage || isMessagesPage) return null;
 
   const items = [
     { href: "/", label: "Home", icon: HomeIcon, active: pathname === "/" },
