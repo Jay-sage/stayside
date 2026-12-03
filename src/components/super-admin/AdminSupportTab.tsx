@@ -61,29 +61,29 @@ export function AdminSupportTab({
 
   return (
     <div className="space-y-5">
-      {/* Header + Crisp Live Inbox Bridge */}
+      {/* Header + Chatwoot Live Inbox Bridge */}
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-white p-5 shadow-[0_2px_20px_rgba(23,36,58,0.05)]">
         <div>
           <div className="flex items-center gap-2">
             <MessageIcon className="h-4 w-4 text-brand-primary" />
             <h2 className="font-jakarta text-base font-extrabold text-brand-ink">
-              Support Desk (Crisp Live Chat + Tickets)
+              Support Desk (Chatwoot + WhatsApp + Web)
             </h2>
           </div>
           <p className="mt-1 text-xs text-brand-muted">
-            Manage Stayside guest &amp; partner live chats in Crisp alongside
-            escalated support tickets here.
+            Manage Stayside guest &amp; partner live chats and WhatsApp support
+            in Chatwoot alongside synced tickets here.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <a
-            href={chatwootBaseUrl || "https://app.crisp.chat"}
+            href={chatwootBaseUrl || "https://app.chatwoot.com"}
             target="_blank"
             rel="noopener noreferrer"
             className="rounded-full bg-brand-primary px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-brand-primary-hover"
           >
-            Open Crisp Live Inbox ↗
+            Open Chatwoot Live Inbox ↗
           </a>
         </div>
       </div>
